@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { advance, loadRun } from "@/lib/agents/pipeline";
 import { q } from "@/lib/db";
 import { events, verify } from "@/lib/record";
-import { askBroker, brokerReplied, getSubmission, runAgents } from "@/lib/submissions";
+import { askBroker, brokerReplied, correctFact, getSubmission, runAgents } from "@/lib/submissions";
 import { samples } from "@/scripts/sample-data";
 import { afterReply, falseQuotes, scoreFacts, type Truth, truth } from "@/scripts/score";
 import { arrive, count, people, refused, reply } from "./desk";
@@ -210,6 +210,17 @@ describe("when a run stops", () => {
     const r = await run("harrow-creek", async (id) => ({ Reader: [[(await reader(id)).fields], new Error("lost")] }));
     expect(r.run.status).toBe("failed");
     await refused(runAgents(r.id, people.maya, "recheck"), /did not finish reading/);
+  });
+  test("a person's correction survives a read that failed part-way and was tried again", async () => {
+    const script = async (id: string) => ({ Reader: [(await reader(id)).all, done], Checker: [allPass, done], Analyst: [[recommend("quote")], done] });
+    const { id, facts } = await run("harrow-creek", script);
+    await correctFact(id, people.maya, { factId: facts.find((f) => f.key === "employees")!.id, field: "value", value: "90", reason: "Confirmed by phone" });
+    model.script = { Reader: [[(await reader(id)).fields], new Error("lost")] };
+    await advance(await runAgents(id, people.maya, "full"));
+    model.script = await script(id);
+    const again = await runAgents(id, people.maya, "full");
+    await advance(again);
+    expect((await loadRun(again)).facts.find((f) => f.key === "employees")!.data.value).toBe(90);
   });
   test("two callers at once do the work once", async () => {
     const id = await arrive("harrow-creek");

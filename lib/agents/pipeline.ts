@@ -101,7 +101,7 @@ async function clear(runId: string, stage: Stage) {
 
 /** When the agents read a submission again, people's earlier corrections still stand unless the documents now say something new. */
 async function keepCorrections(ctx: Context) {
-  const before = await one<{ id: string }>("select id from runs where submission_id=$1 and kind='full' and id<>$2 and exists (select 1 from facts where run_id=runs.id) order by started_at desc limit 1", [ctx.submissionId, ctx.runId]);
+  const before = await one<{ id: string }>("select id from runs where submission_id=$1 and kind='full' and id<>$2 and stage<>'read' order by started_at desc limit 1", [ctx.submissionId, ctx.runId]);
   if (!before) return;
   const [old, now] = [await loadRun(before.id), await loadRun(ctx.runId)];
   const same = (a: Fact, b: Fact) => a.kind === b.kind && (a.kind === "field" ? a.key === b.key : a.kind === "location" ? a.data.number === b.data.number : a.kind === "claim" && a.data.date === b.data.date && a.data.line === b.data.line);
