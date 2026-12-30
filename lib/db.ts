@@ -47,6 +47,8 @@ const root = () => (store.__tarnfield ??= open().catch((e) => { store.__tarnfiel
 export async function q<T = Row>(sql: string, params: unknown[] = []): Promise<T[]> {
   return (await (await root()).query<T>(sql, params)).rows;
 }
+/** The shared connection pool, for code that can run inside or outside a transaction. */
+export const pool: Db = { query: async (sql, params) => (await root()).query(sql, params) };
 export async function one<T = Row>(sql: string, params: unknown[] = []): Promise<T | undefined> {
   return (await q<T>(sql, params))[0];
 }
