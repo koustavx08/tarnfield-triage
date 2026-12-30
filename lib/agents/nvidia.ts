@@ -7,9 +7,10 @@ export const NVIDIA_URL = "https://integrate.api.nvidia.com/v1";
 
 /** NVIDIA's hosted models speak the OpenAI chat format. This translates our requests to it and the answers back. */
 export function nvidia(apiKey: string, baseURL = NVIDIA_URL): Client {
-  const api = new OpenAI({ apiKey, baseURL, maxRetries: 5, timeout: 240_000 });
+  // The free service allows about 40 calls a minute. When it says to slow down, waiting up to a minute or so is enough.
+  const api = new OpenAI({ apiKey, baseURL, maxRetries: 12, timeout: 240_000 });
   return {
-    readsPdf: false,
+    readsPdf: false, scanModel: process.env.SCAN_MODEL ?? "nvidia/nemotron-3.5-super-vl-120b-a12b",
     async send(r) {
       const done = await api.chat.completions.stream({
         model: r.model, max_tokens: r.max_tokens, stream_options: { include_usage: true },

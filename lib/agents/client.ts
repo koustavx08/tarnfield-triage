@@ -5,7 +5,12 @@ import { nvidia } from "./nvidia";
 export type Request = { model: string; max_tokens: number; system: string; messages: Anthropic.MessageParam[]; tools: Anthropic.Tool[]; effort: "low" | "medium" | "high" };
 export type Reply = { content: Anthropic.ContentBlock[]; stop_reason: string | null; usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number | null; cache_creation_input_tokens: number | null } };
 /** What the agents need from a model. Each provider below supplies it, so the agents do not know which one they use. */
-export type Client = { readsPdf: boolean; send: (r: Request) => Promise<Reply> };
+export type Client = {
+  readsPdf: boolean;
+  /** Reads documents that contain scanned pages, when the main model cannot see pictures. */
+  scanModel?: string;
+  send: (r: Request) => Promise<Reply>;
+};
 
 const claude = (api: Anthropic): Client => ({
   readsPdf: true,
@@ -15,7 +20,7 @@ const claude = (api: Anthropic): Client => ({
 /** Uses NVIDIA's hosted models if there is a key for them, then Claude with an Anthropic key, then Claude through Vercel AI Gateway. */
 export async function connect(): Promise<{ client: Client; model: string }> {
   const { AGENT_MODEL, NVIDIA_API_KEY, ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY } = process.env;
-  if (NVIDIA_API_KEY) return { client: nvidia(NVIDIA_API_KEY), model: AGENT_MODEL ?? "nvidia/nemotron-3.5-super-vl-120b-a12b" };
+  if (NVIDIA_API_KEY) return { client: nvidia(NVIDIA_API_KEY), model: AGENT_MODEL ?? "nvidia/nemotron-3-ultra-550b-a55b" };
   const model = AGENT_MODEL ?? "claude-opus-5-6";
   if (ANTHROPIC_API_KEY) return { client: claude(new Anthropic({ apiKey: ANTHROPIC_API_KEY, maxRetries: 3 })), model };
   const token = AI_GATEWAY_API_KEY ?? (await getVercelOidcToken());
@@ -30,6 +35,6 @@ export function plainError(e: unknown): string {
   if (status === 402 || /credit|customer_verification|billing|quota/i.test(text)) return "The AI service has no credit available. Ask the administrator to top it up, then try again.";
   if (status === 401 || status === 403) return "The AI service refused our sign-in. Ask the administrator to check it.";
   if (status === 429) return "The AI service is busy. Try again in a minute.";
-  if (!status) return "We could not reach the AI service, or it stopped replying. Try again.";
+  if (!status) return "We could not reach the AI service. Try again.";
   return `The AI service returned an error (${status}). Try again.`;
 }

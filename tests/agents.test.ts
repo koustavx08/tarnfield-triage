@@ -100,6 +100,18 @@ describe("the Reader can record every known answer from its real source", () => 
 });
 
 describe("what the Reader may record", () => {
+  test("a founding year is not a number of years, and an empty claim is not a claim", async () => {
+    const r = await run("harrow-creek", async (id) => {
+      const x = await reader(id), founded = structuredClone(x.fields) as [string, { fields: { key: string; value: unknown }[] }];
+      founded[1].fields.find((f) => f.key === "years_in_business")!.value = 1998;
+      const empty = { ...x.claims[0], date: null, line: null, cause: null, paid: null, reserve: null, incurred: null, open: false };
+      return { Reader: [[founded, x.all[1], ["record_loss_history", { reports: x.reports, claims: [...x.claims, empty] }]], done], Checker: [allPass, done], Analyst: [[recommend("quote")], done] };
+    });
+    expect(r.run.status).toBe("done");
+    const { facts } = await loadRun(r.runId);
+    expect(facts.some((f) => f.key === "years_in_business")).toBe(false);
+    expect(facts.filter((f) => f.kind === "claim")).toHaveLength(3);
+  });
   test("invalid inputs go back as an error, and the corrected call is saved", async () => {
     const r = await run("harrow-creek", async (id) => {
       const x = await reader(id);

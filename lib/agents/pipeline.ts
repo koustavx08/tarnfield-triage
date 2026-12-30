@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type Action, type Check, ruleTitle } from "../checks";
 import { type Db, json, one, pool, q, tx } from "../db";
-import type { Doc } from "../documents";
+import { type Doc, isScan } from "../documents";
 import { applyCorrections, type Correction, type Fact } from "../facts";
 import { GUIDE_VERSION, PRINCIPLES, RULES } from "../guide";
 import { append, log } from "../record";
@@ -65,13 +65,15 @@ export async function advance(runId: string): Promise<void> {
   const sid = claimed.submission_id;
   try {
     const { client, model } = await connect();
-    await q("update runs set model=$2 where id=$1", [runId, model]);
     const docs = await q<Doc>("select * from documents where submission_id=$1 order by seq", [sid]);
     const { received_at } = (await one<{ received_at: Date }>("select received_at from submissions where id=$1", [sid]))!;
-    const ctx: Context = { runId, submissionId: sid, docs, receivedAt: new Date(received_at), client, model };
+    const readWith = client.scanModel && docs.some((d) => d.kind === "pdf" && d.pages.some(isScan)) ? client.scanModel : model;
+    await q("update runs set model=$2 where id=$1", [runId, readWith === model ? model : `${model}, with ${readWith} for scans`]);
+    const base: Context = { runId, submissionId: sid, docs, receivedAt: new Date(received_at), client, model };
     for (const stage of STAGES.slice(STAGES.indexOf(claimed.stage))) {
       const tries = (await one<{ n: number }>("select count(*)::int n from steps where run_id=$1 and kind='start' and input->>'stage'=$2", [runId, stage]))!.n;
       if (tries >= 3) throw new Error("The agents stopped three times at the same point. Try again, or handle this one by hand.");
+      const ctx = stage === "read" ? { ...base, model: readWith } : base;
       await clear(runId, stage);
       await q("update runs set stage=$2 where id=$1", [runId, stage]);
       const name = { read: "Reader", check: "Checker", recommend: "Analyst" }[stage];
