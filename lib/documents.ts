@@ -31,6 +31,18 @@ export async function readPages(name: string, bytes: Uint8Array): Promise<{ kind
   throw new Error(`${name} is not a file type we can read. Send PDF, XLSX or TXT.`);
 }
 
+/** A page with no readable text is a scanned picture. */
+export const isScan = (p: Page) => p.text.trim().length < 20;
+
+export async function pageImage(doc: Doc, page: number): Promise<string> {
+  const [{ createCanvas, loadImage }, { renderPageAsImage }] = await Promise.all([import("@napi-rs/canvas"), import("unpdf")]);
+  const png = await renderPageAsImage(new Uint8Array(doc.bytes), page, { canvasImport: () => import("@napi-rs/canvas"), scale: 2 });
+  const picture = await loadImage(Buffer.from(png));
+  const canvas = createCanvas(picture.width, picture.height);
+  canvas.getContext("2d").drawImage(picture, 0, 0);
+  return canvas.toBuffer("image/jpeg", 85).toString("base64");
+}
+
 const squash = (s: string) => s.toLowerCase().replace(/[\s\u00a0]+/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-");
 
 export type Source = { ok: true; quote: string; verified: boolean } | { ok: false; why: string };
@@ -51,7 +63,7 @@ export function checkSource(doc: Doc | undefined, locator: string, quote: string
   }
   const page = doc.pages.find((p) => p.label.toLowerCase() === locator.trim().toLowerCase()) ?? (doc.pages.length === 1 ? doc.pages[0] : undefined);
   if (!page) return { ok: false, why: `Give a location from this document: ${doc.pages.map((p) => p.label).join(", ")}.` };
-  if (page.text.trim().length < 20) return { ok: true, verified: false, quote }; // a scanned image: a person must check it
+  if (isScan(page)) return { ok: true, verified: false, quote }; // a scanned image: a person must check it
   if (squash(quote).length < 2) return { ok: false, why: "Quote the exact words from the document." };
   return squash(page.text).includes(squash(quote)) ? { ok: true, verified: true, quote } : { ok: false, why: `Those exact words are not on ${page.label}. Copy a shorter run of text exactly as printed.` };
 }

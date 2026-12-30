@@ -1,6 +1,7 @@
 // The real agents, pipeline and database with a scripted model. No network.
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { Request } from "@/lib/agents/client";
 import { advance, loadRun } from "@/lib/agents/pipeline";
 import { q } from "@/lib/db";
 import { events, verify } from "@/lib/record";
@@ -18,17 +19,15 @@ vi.mock("@/lib/agents/client", async (original) => ({
   ...(await original<typeof import("@/lib/agents/client")>()),
   connect: async () => ({
     model: "scripted",
-    client: { messages: { stream: (p: Anthropic.MessageStreamParams) => ({
-      finalMessage: async () => {
-        const agent = { "You read": "Reader", "You chec": "Checker", "You prep": "Analyst" }[String(p.system).slice(0, 8)]!;
-        model.sent.push({ agent, messages: structuredClone(p.messages) });
-        const turn = model.script[agent]?.shift() as Turn | undefined;
-        if (!turn) throw new Error(`Nothing scripted for the ${agent}`);
-        if (turn instanceof Error) throw turn;
-        const { stop, calls = [] } = Array.isArray(turn) ? { stop: turn.length ? "tool_use" : "end_turn", calls: turn } : turn;
-        return { stop_reason: stop, usage: { input_tokens: 10, output_tokens: 5 }, content: calls.map(([name, input], i) => ({ type: "tool_use", id: `t${i}`, name, input })) };
-      },
-    }) } },
+    client: { readsPdf: true, send: async (p: Request) => {
+      const agent = { "You read": "Reader", "You chec": "Checker", "You prep": "Analyst" }[String(p.system).slice(0, 8)]!;
+      model.sent.push({ agent, messages: structuredClone(p.messages) });
+      const turn = model.script[agent]?.shift() as Turn | undefined;
+      if (!turn) throw new Error(`Nothing scripted for the ${agent}`);
+      if (turn instanceof Error) throw turn;
+      const { stop, calls = [] } = Array.isArray(turn) ? { stop: turn.length ? "tool_use" : "end_turn", calls: turn } : turn;
+      return { stop_reason: stop, usage: { input_tokens: 10, output_tokens: 5 }, content: calls.map(([name, input], i) => ({ type: "tool_use", id: `t${i}`, name, input })) };
+    } },
   }),
 }));
 

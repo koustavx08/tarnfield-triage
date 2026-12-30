@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // Every page shows live, per-person work, so nothing is cached or prerendered.
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pg", "@electric-sql/pglite", "unpdf"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite", "unpdf", "@napi-rs/canvas"],
   outputFileTracingIncludes: { "/**": ["./samples/**/*", "./lib/schema.sql"] },
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   turbopack: {

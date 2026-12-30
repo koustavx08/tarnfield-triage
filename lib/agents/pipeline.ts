@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import type Anthropic from "@anthropic-ai/sdk";
 import { type Action, type Check, ruleTitle } from "../checks";
 import { type Db, json, one, pool, q, tx } from "../db";
 import type { Doc } from "../documents";
@@ -8,11 +7,11 @@ import { GUIDE_VERSION, PRINCIPLES, RULES } from "../guide";
 import { append, log } from "../record";
 import { ANALYST_PROMPT, recommend } from "./analyst";
 import { CHECKER_PROMPT, check } from "./checker";
-import { connect, plainError } from "./client";
+import { type Client, connect, plainError } from "./client";
 import { step, type Usage } from "./loop";
 import { read, READER_PROMPT } from "./reader";
 
-export type Context = { runId: string; submissionId: string; docs: Doc[]; receivedAt: Date; client: Anthropic; model: string };
+export type Context = { runId: string; submissionId: string; docs: Doc[]; receivedAt: Date; client: Client; model: string };
 export type Issue = { id: string; kind: "conflict" | "concern"; title: string; detail: string; refs: string[] };
 export type Recommendation = { run_id: string; action: Action; headline: string; reasons: { text: string; side: "for" | "against"; refs: string[] }[]; questions: string[]; terms: string[]; message: string | null; at: Date };
 export type Run = { id: string; submission_id: string; kind: "full" | "recheck"; facts_run: string; stage: Stage; status: "running" | "done" | "failed"; lease_until: Date | null; error: string | null; model: string; guide_version: string; prompt_hash: string; usage: Record<string, Usage>; started_by: string; started_at: Date; finished_at: Date | null };

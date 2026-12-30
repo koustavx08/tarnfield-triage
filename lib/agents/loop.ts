@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { json, q } from "../db";
+import type { Client } from "./client";
 
 export type Tool<S extends z.ZodType = z.ZodType> = {
   name: string; description: string; schema: S;
@@ -17,7 +18,7 @@ export async function step(runId: string, agent: string, kind: string, summary: 
 }
 
 type Options = {
-  runId: string; agent: AgentName; client: Anthropic; model: string; system: string; content: Anthropic.ContentBlockParam[]; tools: Tool[];
+  runId: string; agent: AgentName; client: Client; model: string; system: string; content: Anthropic.ContentBlockParam[]; tools: Tool[];
   effort: "low" | "medium" | "high"; maxTurns?: number;
   /** Returns what is still missing, or null when the work is complete. Code decides this, not the model. */
   unfinished: () => string | null;
@@ -35,10 +36,7 @@ export async function runAgent(o: Options): Promise<Usage> {
   let reminders = 0;
 
   for (let turn = 0; turn < (o.maxTurns ?? 14); turn++) {
-    const reply = await o.client.messages.stream({
-      model: o.model, max_tokens: 24000, system: o.system, tools, messages,
-      cache_control: { type: "ephemeral" }, output_config: { effort: o.effort },
-    }).finalMessage();
+    const reply = await o.client.send({ model: o.model, max_tokens: 24000, system: o.system, tools, messages, effort: o.effort });
     usage.calls++;
     usage.input += reply.usage.input_tokens; usage.output += reply.usage.output_tokens;
     usage.cache_read += reply.usage.cache_read_input_tokens ?? 0; usage.cache_write += reply.usage.cache_creation_input_tokens ?? 0;

@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { json, q } from "../db";
-import { type Doc, alsoIn, checkSource, unsupportedNumbers } from "../documents";
+import { type Doc, alsoIn, checkSource, isScan, pageImage, unsupportedNumbers } from "../documents";
 import { ClaimData, type Fact, FIELDS, type FieldKey, LocationData, LossesData, locationTotal, scheduleTotal, value } from "../facts";
 import { money } from "../format";
 import { runAgent, tool } from "./loop";
@@ -133,8 +133,10 @@ export async function read(ctx: Context) {
   for (const d of ctx.docs) {
     const id = d.id.split("-").pop();
     const added = d.added_at ? ` Received ${new Date(d.added_at).toISOString().slice(0, 10)}.` : "";
-    if (d.kind === "pdf") content.push({ type: "text", text: `Document ${id}: ${d.name}. PDF, ${d.pages.length} page(s).${added}` }, { type: "document", title: d.name, source: { type: "base64", media_type: "application/pdf", data: Buffer.from(d.bytes).toString("base64") } });
+    if (d.kind === "pdf" && ctx.client.readsPdf) content.push({ type: "text", text: `Document ${id}: ${d.name}. PDF, ${d.pages.length} page(s).${added}` }, { type: "document", title: d.name, source: { type: "base64", media_type: "application/pdf", data: Buffer.from(d.bytes).toString("base64") } });
     else content.push({ type: "text", text: `Document ${id}: ${d.name}.${added}\n${d.pages.map((p) => `<${d.kind === "sheet" ? "sheet" : "page"} name="${p.label}">\n${p.text}\n</${d.kind === "sheet" ? "sheet" : "page"}>`).join("\n")}` });
+    // A model that cannot open PDFs gets their text above, and a picture of any page that has none.
+    if (d.kind === "pdf" && !ctx.client.readsPdf) for (const [i, p] of d.pages.entries()) if (isScan(p)) content.push({ type: "text", text: `Picture of ${id}, ${p.label}, which is a scan:` }, { type: "image", source: { type: "base64", media_type: "image/jpeg", data: await pageImage(d, i + 1) } });
   }
   content.push({ type: "text", text: "Read all of the documents above, then record what they contain and raise any issues." });
 
