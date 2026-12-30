@@ -8,7 +8,7 @@ export function since(from: Date | string, to: Date | string = new Date()) {
   const m = Math.max(0, Math.round((+new Date(to) - +new Date(from)) / 60000));
   if (m < 60) return `${m} min`;
   const h = Math.round(m / 60);
-  return h < 48 ? `${h} hours` : `${Math.round(h / 24)} days`;
+  return h < 48 ? `${h} hour${h === 1 ? "" : "s"}` : `${Math.round(h / 24)} days`;
 }
 export function show(field: string, v: unknown): string {
   if (v == null || v === "") return "Not given";
