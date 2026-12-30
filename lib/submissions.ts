@@ -200,7 +200,7 @@ export type QueueItem = Submission & { action: Action | null; headline: string |
 /** Every submission with what a list needs, oldest first. */
 export async function listSubmissions(): Promise<QueueItem[]> {
   const [rows, facts] = await Promise.all([
-    q<QueueItem>(`select s.*, r.status run_status, r.stage run_stage, (r.status='running' and (r.lease_until is null or r.lease_until < now())) stalled,
+    q<QueueItem>(`select s.*, r.status run_status, r.stage run_stage, (r.status='running' and coalesce(r.lease_until, r.started_at + interval '20 seconds') < now()) stalled,
       rec.action, rec.headline, u.name assigned_name, d.user_name decided_by, d.action decided_action, coalesce(d.difference is not null,false) differed
       from submissions s left join runs r on r.id=s.current_run left join recommendations rec on rec.run_id=s.current_run left join users u on u.id=s.assigned_to
       left join lateral (select d.*, u.name user_name from decisions d join users u on u.id=d.user_id where d.submission_id=s.id order by d.id desc limit 1) d on true order by s.received_at`),
