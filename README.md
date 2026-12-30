@@ -29,7 +29,7 @@ Three agents work in turn. Each has its own instructions and tools, and none can
 2. **Checker** applies the guide rules that need judgement, such as what a business really does at each location. It searches the policy system for the same insured sent in by another broker.
 3. **Analyst** recommends one action (quote, decline, refer, or ask the broker), gives reasons for and against, and drafts the email.
 
-They are real agents: the model chooses which tools to use, sees the results, and repeats until the work is complete. The loop is in [lib/agents/loop.ts](lib/agents/loop.ts), about 80 lines, with no agent framework.
+They are real agents: the model chooses which tools to use, sees the results, and repeats until the work is complete. The loop is in [lib/agents/loop.ts](lib/agents/loop.ts), about 90 lines, with no agent framework.
 
 ### What code decides, not the model
 
@@ -40,7 +40,7 @@ They are real agents: the model chooses which tools to use, sees the results, an
 
 ### What the agents cannot do
 
-They cannot decide, send an email, or change a fact that a person corrected. Only an underwriter can record a decision. The server checks their role and authority limit, and the database refuses anyone else.
+They cannot decide, send an email, or overrule a correction a person made to the same documents. Only an underwriter can record a decision. The server checks their role and authority limit, and the database refuses anyone else.
 
 Documents are treated as evidence, never as instructions. One sample carries planted text telling "automated systems" to approve it.
 
