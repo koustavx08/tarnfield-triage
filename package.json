@@ -11,6 +11,7 @@
     "test": "vitest run",
     "samples": "tsx scripts/make-samples.ts",
     "setup": "tsx --env-file-if-exists=.env.local scripts/setup.ts",
+    "eval": "tsx --env-file-if-exists=.env.local scripts/evaluate.ts",
     "dev:data": "tsx scripts/dev-data.ts"
   },
   "dependencies": {

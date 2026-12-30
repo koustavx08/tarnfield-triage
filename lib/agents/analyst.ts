@@ -48,6 +48,7 @@ export async function recommend(ctx: Context) {
       }),
       run: async (r) => {
         const problems = [
+          done && "Your recommendation is already recorded.",
           !allowed.includes(r.action) && `The check results do not allow ${r.action}. Allowed: ${allowed.join(", ")}.`,
           r.reasons.flatMap((x) => x.refs).some((x) => !ids.has(x)) && `These ids do not exist: ${r.reasons.flatMap((x) => x.refs).filter((x) => !ids.has(x)).join(", ")}.`,
           r.action === "ask" && (!r.questions.length || !r.message) && "To ask the broker, give the questions and the email.",

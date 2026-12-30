@@ -49,6 +49,7 @@ export async function startRun(db: Db, submissionId: string, kind: "full" | "rec
   const last = sub.current_run ? (await db.query<Run>("select * from runs where id=$1", [sub.current_run])).rows[0] : undefined;
   if (last?.status === "running") throw new Error("The agents are already working on this submission.");
   if (kind === "recheck" && !last) throw new Error("There is nothing to check again yet.");
+  if (kind === "recheck" && (await db.query<Run>("select * from runs where id=$1", [last!.facts_run])).rows[0].stage === "read") throw new Error("The agents did not finish reading the documents. Start a full read instead.");
   const id = randomUUID().slice(0, 8);
   await db.query("insert into runs (id,submission_id,kind,facts_run,stage,status,model,guide_version,prompt_hash,started_by) values ($1,$2,$3,$4,$5,'running','pending',$6,$7,$8)",
     [id, submissionId, kind, kind === "recheck" ? last!.facts_run : id, kind === "recheck" ? "check" : "read", GUIDE_VERSION, PROMPT_HASH, startedBy]);
@@ -100,7 +101,7 @@ async function clear(runId: string, stage: Stage) {
 
 /** When the agents read a submission again, people's earlier corrections still stand unless the documents now say something new. */
 async function keepCorrections(ctx: Context) {
-  const before = await one<{ id: string }>("select id from runs where submission_id=$1 and kind='full' and id<>$2 and exists (select 1 from facts where run_id=runs.id) order by started_at desc limit 1", [ctx.submissionId, ctx.runId]);
+  const before = await one<{ id: string }>("select id from runs where submission_id=$1 and kind='full' and id<>$2 and stage<>'read' order by started_at desc limit 1", [ctx.submissionId, ctx.runId]);
   if (!before) return;
   const [old, now] = [await loadRun(before.id), await loadRun(ctx.runId)];
   const same = (a: Fact, b: Fact) => a.kind === b.kind && (a.kind === "field" ? a.key === b.key : a.kind === "location" ? a.data.number === b.data.number : a.kind === "claim" && a.data.date === b.data.date && a.data.line === b.data.line);
