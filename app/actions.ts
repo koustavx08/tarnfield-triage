@@ -49,8 +49,9 @@ export const addSampleReply = async (id: string) => as(async (p) => {
 });
 
 async function arrive(make: () => Promise<string>, p: Person) {
+  if (p.role === "compliance") throw new work.Refused("Compliance can view submissions but not send them in.");
   const id = await make();
-  begin(await work.runAgents(id, p, "full"));
+  begin(await work.runAgents(id, p, "full").catch((e) => { throw e instanceof work.Refused ? new work.Refused(`The submission was received, but the agents could not start. ${e.message}`) : e; }));
   return id;
 }
 async function send(make: () => Promise<string>): Promise<Result> {
