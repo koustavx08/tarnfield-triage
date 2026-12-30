@@ -31,10 +31,11 @@ export async function connect(): Promise<{ client: Client; model: string }> {
 export function plainError(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
   if (!(e instanceof Error) || !("status" in e)) return text;
-  const status = e.status as number | undefined;
+  const status = Number(e.status ?? 0);
   if (status === 402 || /credit|customer_verification|billing|quota/i.test(text)) return "The AI service has no credit available. Ask the administrator to top it up, then try again.";
   if (status === 401 || status === 403) return "The AI service refused our sign-in. Ask the administrator to check it.";
   if (status === 429) return "The AI service is busy. Try again in a minute.";
+  if (status >= 500) return "The AI service is not working at the moment. Try again later, or handle this submission by hand.";
   if (!status) return "We could not reach the AI service. Try again.";
   return `The AI service returned an error (${status}). Try again.`;
 }

@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "vitest";
 import { type Doc, pageImage, readPages } from "@/lib/documents";
-import { nvidia } from "@/lib/agents/nvidia";
+import OpenAI from "openai";
+import { nvidia, whenFree } from "@/lib/agents/nvidia";
 
 /** A stand-in for NVIDIA's service that streams back the given pieces and keeps what it was sent. */
 async function serve(chunks: object[]) {
@@ -55,4 +56,22 @@ test("turns a scanned page into a picture", async () => {
   const jpeg = Buffer.from(await pageImage({ kind, pages, bytes } as Doc, 1), "base64");
   expect([...jpeg.subarray(0, 2)]).toEqual([0xff, 0xd8]);
   expect(jpeg.length).toBeGreaterThan(50_000);
+});
+
+test("waits when the service is busy, and gives other faults one more try", async () => {
+  const fault = (status: number) => OpenAI.APIError.generate(status, {}, "no", new Headers());
+  let n = 0;
+  expect(await whenFree(async () => { if (++n < 4) throw fault(429); return "done"; }, 1)).toBe("done");
+  for (const [status, tries] of [[503, 2], [400, 1]]) {
+    n = 0;
+    await expect(whenFree(async () => { n++; throw fault(status); }, 1)).rejects.toThrow();
+    expect(n).toBe(tries);
+  }
+});
+test("calls never overlap, and one that fails does not hold up the next", async () => {
+  let running = 0, most = 0;
+  const call = (fails: boolean) => whenFree(async () => { most = Math.max(most, ++running); await new Promise((r) => setTimeout(r, 10)); running--; if (fails) throw new Error("no"); return "done"; }, 1);
+  const results = await Promise.allSettled([call(false), call(true), call(false)]);
+  expect(most).toBe(1);
+  expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
 });

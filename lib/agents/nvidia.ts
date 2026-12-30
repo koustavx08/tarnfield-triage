@@ -7,19 +7,38 @@ export const NVIDIA_URL = "https://integrate.api.nvidia.com/v1";
 
 /** NVIDIA's hosted models speak the OpenAI chat format. This translates our requests to it and the answers back. */
 export function nvidia(apiKey: string, baseURL = NVIDIA_URL): Client {
-  // The free service allows about 40 calls a minute. When it says to slow down, waiting up to a minute or so is enough.
-  const api = new OpenAI({ apiKey, baseURL, maxRetries: 12, timeout: 240_000 });
+  const api = new OpenAI({ apiKey, baseURL, maxRetries: 0, timeout: 120_000 });
   return {
     readsPdf: false, scanModel: process.env.SCAN_MODEL ?? "nvidia/nemotron-3.5-super-vl-120b-a12b",
     async send(r) {
-      const done = await api.chat.completions.stream({
+      const done = await whenFree(() => api.chat.completions.stream({
         model: r.model, max_tokens: r.max_tokens, stream_options: { include_usage: true },
         messages: [{ role: "system", content: r.system }, ...r.messages.flatMap(toChat)],
         tools: r.tools.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: t.input_schema as Record<string, unknown> } })),
-      }).finalChatCompletion();
+      }).finalChatCompletion());
       return fromChat(done);
     },
   };
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let line: Promise<unknown> = Promise.resolve();
+
+/**
+ * The free service answers one call at a time and refuses a second one that overlaps it. So every agent in this process queues here.
+ * Another server may still be using it, so a refusal means waiting and trying again. Any other fault gets one more try.
+ */
+export function whenFree<T>(call: () => Promise<T>, pause = 6000): Promise<T> {
+  const mine = line.then(async () => {
+    for (let busy = 0, faults = 0; ;) {
+      try { return await call(); } catch (e) {
+        if (e instanceof OpenAI.RateLimitError ? ++busy > 15 : ++faults > 1 || !(e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionError)) throw e;
+        await wait(pause * (1 + Math.random()));
+      }
+    }
+  });
+  line = mine.catch(() => {});
+  return mine;
 }
 
 function toChat(m: Request["messages"][number]): Message[] {

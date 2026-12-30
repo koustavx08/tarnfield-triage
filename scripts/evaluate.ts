@@ -119,8 +119,8 @@ async function main() {
   await q("update policy_accounts set submitted_on = $1::date - (current_date - submitted_on)", [RECEIVED.toISOString().slice(0, 10)]);
   const maya = (await q<Person>("select * from users where id='maya'"))[0];
   const keys = samples.map((s) => s.key).filter((k) => !wanted.length || wanted.includes(k)), todo = [...keys], results: Result[] = [];
-  console.log(dry ? "Dry run with hand-written results. No model is called.\n" : `Running the agents on ${keys.length} submissions, up to three at once.\n`);
-  await Promise.all([1, 2, 3].map(async () => { for (let k = todo.shift(); k; k = todo.shift()) results.push(...(await runSample(k, maya))); }));
+  console.log(dry ? "Dry run with hand-written results. No model is called.\n" : `Running the agents on ${keys.length} submissions, two at a time.\n`);
+  await Promise.all([1, 2].map(async () => { for (let k = todo.shift(); k; k = todo.shift()) results.push(...(await runSample(k, maya))); }));
 
   const order = Object.keys(EXPECTED), text = report(results.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)));
   console.log(`\n${text}`);
