@@ -208,6 +208,11 @@ describe("limits on the Checker and Analyst", () => {
     for (const s of ["The owner operates three outpatient surgery centers.", "The building is 45 years old and owner-occupied.", "The roof is aged 22 years.", "Health clinic in the heart of Tulsa.", "The sprinklers were disabled.", "The insured is 12 miles from the coast.", "Personal property limit is $400,000."]) expect(isPersonal({ detail: s }), s).toBe(false);
     for (const s of ["The owner's age is not used.", "Personal details about the owner were excluded.", "Mr Hobbs is unwell and his health may affect the renewal.", "The founder is 71 and retiring."]) expect(isPersonal({ detail: s }), s).toBe(true);
   });
+  test("reference codes repeated at the end of a sentence are removed", async () => {
+    const reasons = [{ text: "Total value fits our range. [P-1, F15]", side: "for", refs: ["P-1"] }, { text: "It is out to two carriers (the usual number).", side: "against", refs: ["F1"] }];
+    const r = await run("harrow-creek", async (id) => ({ Reader: [(await reader(id)).all, done], Analyst: [[recommend("quote", { reasons })], done] }));
+    expect(r.recommendation!.reasons.map((x) => x.text)).toEqual(["Total value fits our range.", "It is out to two carriers (the usual number)."]);
+  });
   test("a second recommendation is refused without losing the first", async () => {
     const r = await run("harrow-creek", async (id) => ({ Reader: [(await reader(id)).all, done], Analyst: [[recommend("quote"), recommend("quote", { headline: "Another." })], done] }));
     expect(r.run).toMatchObject({ status: "done", error: null });
