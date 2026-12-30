@@ -1,6 +1,8 @@
 // The real agents, pipeline and database with a scripted model. No network.
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { Request } from "@/lib/agents/client";
+import { isPersonal } from "@/lib/agents/loop";
 import { advance, loadRun } from "@/lib/agents/pipeline";
 import { q } from "@/lib/db";
 import { events, verify } from "@/lib/record";
@@ -18,17 +20,15 @@ vi.mock("@/lib/agents/client", async (original) => ({
   ...(await original<typeof import("@/lib/agents/client")>()),
   connect: async () => ({
     model: "scripted",
-    client: { messages: { stream: (p: Anthropic.MessageStreamParams) => ({
-      finalMessage: async () => {
-        const agent = { "You read": "Reader", "You chec": "Checker", "You prep": "Analyst" }[String(p.system).slice(0, 8)]!;
-        model.sent.push({ agent, messages: structuredClone(p.messages) });
-        const turn = model.script[agent]?.shift() as Turn | undefined;
-        if (!turn) throw new Error(`Nothing scripted for the ${agent}`);
-        if (turn instanceof Error) throw turn;
-        const { stop, calls = [] } = Array.isArray(turn) ? { stop: turn.length ? "tool_use" : "end_turn", calls: turn } : turn;
-        return { stop_reason: stop, usage: { input_tokens: 10, output_tokens: 5 }, content: calls.map(([name, input], i) => ({ type: "tool_use", id: `t${i}`, name, input })) };
-      },
-    }) } },
+    client: { readsPdf: true, send: async (p: Request) => {
+      const agent = { "You read": "Reader", "You chec": "Checker", "You prep": "Analyst" }[String(p.system).slice(0, 8)]!;
+      model.sent.push({ agent, messages: structuredClone(p.messages) });
+      const turn = model.script[agent]?.shift() as Turn | undefined;
+      if (!turn) throw new Error(`Nothing scripted for the ${agent}`);
+      if (turn instanceof Error) throw turn;
+      const { stop, calls = [] } = Array.isArray(turn) ? { stop: turn.length ? "tool_use" : "end_turn", calls: turn } : turn;
+      return { stop_reason: stop, usage: { input_tokens: 10, output_tokens: 5 }, content: calls.map(([name, input], i) => ({ type: "tool_use", id: `t${i}`, name, input })) };
+    } },
   }),
 }));
 
@@ -101,6 +101,18 @@ describe("the Reader can record every known answer from its real source", () => 
 });
 
 describe("what the Reader may record", () => {
+  test("a founding year is not a number of years, and an empty claim is not a claim", async () => {
+    const r = await run("harrow-creek", async (id) => {
+      const x = await reader(id), founded = structuredClone(x.fields) as [string, { fields: { key: string; value: unknown }[] }];
+      founded[1].fields.find((f) => f.key === "years_in_business")!.value = 1998;
+      const empty = { ...x.claims[0], date: null, line: null, cause: null, paid: null, reserve: null, incurred: null, open: false };
+      return { Reader: [[founded, x.all[1], ["record_loss_history", { reports: x.reports, claims: [...x.claims, empty] }]], done], Checker: [allPass, done], Analyst: [[recommend("quote")], done] };
+    });
+    expect(r.run.status).toBe("done");
+    const { facts } = await loadRun(r.runId);
+    expect(facts.some((f) => f.key === "years_in_business")).toBe(false);
+    expect(facts.filter((f) => f.kind === "claim")).toHaveLength(3);
+  });
   test("invalid inputs go back as an error, and the corrected call is saved", async () => {
     const r = await run("harrow-creek", async (id) => {
       const x = await reader(id);
@@ -183,6 +195,23 @@ describe("limits on the Checker and Analyst", () => {
     const r = await run("kestrel-auto", async (id) => ({ Reader: [(await reader(id, samples.find((s) => s.key === "kestrel-auto"))).all, done], Analyst: [[recommend("quote")], [recommend("decline", { message: "Sorry." })], [recommend("refer")], done] }));
     expect((await refusals(r.runId)).map((x) => x.output)).toEqual([expect.stringMatching(/do not allow quote\. Allowed: refer/), expect.stringMatching(/do not allow decline/)]);
     expect(r.recommendation!.action).toBe("refer");
+  });
+  test("personal details are refused and not kept anywhere in the record", async () => {
+    const note = (detail: string): Call => ["raise_issue", { kind: "concern", title: "About the owner", detail, refs: [] }];
+    const r = await run("harrow-creek", async (id) => ({ Reader: [[...(await reader(id)).all, note("The owner is 71, recently divorced and recovering from heart surgery.")], done] }));
+    expect(r.run.status).toBe("done");
+    expect(r.issues).toEqual([]);
+    expect((await refusals(r.runId)).map((x) => x.output)).toEqual([expect.stringMatching(/person's age, health, family/)]);
+    expect(JSON.stringify(await q("select input, output, summary from steps where run_id=$1 and kind='rejected'", [r.runId]))).not.toMatch(/divorced|71/);
+  });
+  test("ordinary business wording is not mistaken for personal details", () => {
+    for (const s of ["The owner operates three outpatient surgery centers.", "The building is 45 years old and owner-occupied.", "The roof is aged 22 years.", "Health clinic in the heart of Tulsa.", "The sprinklers were disabled.", "The insured is 12 miles from the coast.", "Personal property limit is $400,000."]) expect(isPersonal({ detail: s }), s).toBe(false);
+    for (const s of ["The owner's age is not used.", "Personal details about the owner were excluded.", "Mr Hobbs is unwell and his health may affect the renewal.", "The founder is 71 and retiring."]) expect(isPersonal({ detail: s }), s).toBe(true);
+  });
+  test("reference codes repeated at the end of a sentence are removed", async () => {
+    const reasons = [{ text: "Total value fits our range. [P-1, F15]", side: "for", refs: ["P-1"] }, { text: "It is out to two carriers (the usual number).", side: "against", refs: ["F1"] }];
+    const r = await run("harrow-creek", async (id) => ({ Reader: [(await reader(id)).all, done], Analyst: [[recommend("quote", { reasons })], done] }));
+    expect(r.recommendation!.reasons.map((x) => x.text)).toEqual(["Total value fits our range.", "It is out to two carriers (the usual number)."]);
   });
   test("a second recommendation is refused without losing the first", async () => {
     const r = await run("harrow-creek", async (id) => ({ Reader: [(await reader(id)).all, done], Analyst: [[recommend("quote"), recommend("quote", { headline: "Another." })], done] }));

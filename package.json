@@ -16,8 +16,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@napi-rs/canvas": "^1.2.1",
     "@vercel/oidc": "^6.0.9",
     "next": "16.5.3",
+    "openai": "^7.82.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "react": "19.3.1",

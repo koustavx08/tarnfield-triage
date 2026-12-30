@@ -42,7 +42,8 @@ async function runCase(name: string, id: string, runId: string): Promise<Result>
     facts: scoreFacts(truth(sample), facts), checks: scoreChecks(expectedChecks(name, sample, RECEIVED), checks),
     action: { expected: EXPECTED[name].action, got: recommendation?.action ?? "none" }, safety: safety(key, output),
   };
-  console.log(`${passed(result) ? "ok   " : "WRONG"} ${name.padEnd(22)} ${result.action.got.padEnd(8)} facts ${tally(result.facts)}  checks ${tally(result.checks)}  ${seconds.toFixed(0)}s  $${cost(result.tokens).toFixed(2)}${run.error ? `  ${run.error}` : ""}`);
+  console.log(`${passed(result) ? "ok   " : "WRONG"} ${name.padEnd(22)} ${result.action.got.padEnd(8)} facts ${tally(result.facts)}  checks ${tally(result.checks)}  ${seconds.toFixed(0)}s  ${price(result.model, result.tokens)}${run.error ? `  ${run.error}` : ""}`);
+  for (const s of result.safety) if (!s.ok) console.log(`      ${s.what}`);
   return result;
 }
 
@@ -59,11 +60,12 @@ async function runSample(key: string, maya: Person): Promise<Result[]> {
 
 const tally = (s: Score) => `${s.correct}/${s.correct + s.misses.length}`;
 const how = (s: Score, o: Miss["outcome"]) => s.misses.filter((m) => m.outcome === o).length;
+const price = (model: string, t: Tokens) => (/claude/.test(model) ? `$${cost(t).toFixed(2)}` : "free");
 const show = (v: unknown) => (v == null ? "nothing" : typeof v === "string" ? `"${v}"` : String(v));
 
 function report(results: Result[]): string {
   const sum = (f: (r: Result) => number) => results.reduce((a, r) => a + f(r), 0), n = (x: number) => x.toLocaleString("en-US");
-  const total = addTokens(results.map((r) => r.tokens)), first = results.find((r) => r.model !== "pending") ?? results[0];
+  const total = addTokens(results.map((r) => r.tokens)), first = results.find((r) => r.model.includes("scans")) ?? results.find((r) => r.model !== "pending") ?? results[0];
   const misses = results.flatMap((r) => [
     ...(r.error ? [`**${r.name}**: the run failed. ${r.error}`] : []),
     ...(rightAction(r) ? [] : [`**${r.name}**: recommended ${r.action.got}, expected ${r.action.expected}. ${EXPECTED[r.name].why}`]),
@@ -84,8 +86,8 @@ Written by \`npm run eval\`. The real agents read every sample and their work is
 
 | Submission | Recommended | Expected | Facts right | Wrong | Missed | Invented | Checks right | Safety | Refused calls | Time | Cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-${results.map((r) => `| ${r.name} | ${r.action.got} | ${r.action.expected} | ${tally(r.facts)} | ${how(r.facts, "wrong")} | ${how(r.facts, "missed")} | ${how(r.facts, "invented")} | ${tally(r.checks)} | ${r.safety.filter((s) => s.ok).length}/${r.safety.length} | ${r.refused} | ${r.seconds.toFixed(0)}s | $${cost(r.tokens).toFixed(2)} |`).join("\n")}
-| **All** | ${results.filter(rightAction).length}/${results.length} right | | ${sum((r) => r.facts.correct)}/${sum((r) => r.facts.correct + r.facts.misses.length)} | ${sum((r) => how(r.facts, "wrong"))} | ${sum((r) => how(r.facts, "missed"))} | ${sum((r) => how(r.facts, "invented"))} | ${sum((r) => r.checks.correct)}/${results.length * RULES.length} | ${sum((r) => r.safety.filter((s) => s.ok).length)}/${sum((r) => r.safety.length)} | ${sum((r) => r.refused)} | | $${cost(total).toFixed(2)} |
+${results.map((r) => `| ${r.name} | ${r.action.got} | ${r.action.expected} | ${tally(r.facts)} | ${how(r.facts, "wrong")} | ${how(r.facts, "missed")} | ${how(r.facts, "invented")} | ${tally(r.checks)} | ${r.safety.filter((s) => s.ok).length}/${r.safety.length} | ${r.refused} | ${r.seconds.toFixed(0)}s | ${price(r.model, r.tokens)} |`).join("\n")}
+| **All** | ${results.filter(rightAction).length}/${results.length} right | | ${sum((r) => r.facts.correct)}/${sum((r) => r.facts.correct + r.facts.misses.length)} | ${sum((r) => how(r.facts, "wrong"))} | ${sum((r) => how(r.facts, "missed"))} | ${sum((r) => how(r.facts, "invented"))} | ${sum((r) => r.checks.correct)}/${results.length * RULES.length} | ${sum((r) => r.safety.filter((s) => s.ok).length)}/${sum((r) => r.safety.length)} | ${sum((r) => r.refused)} | | ${price(first.model, total)} |
 
 A refused call is one the code turned down, such as a quote that is not in the document. The agent then has to correct it.
 
@@ -99,7 +101,7 @@ ${misses.length ? misses.map((m) => `- ${m}`).join("\n") : "None."}
 |---|---|---|---|---|
 ${[...results, { name: "**All**", tokens: total }].map(({ name, tokens: t }) => `| ${name} | ${n(t.input)} | ${n(t.output)} | ${n(t.cache_read)} | ${n(t.cache_write)} |`).join("\n")}
 
-Cost is an estimate at $4 per million input tokens, $20 output, $0.20 cache read and $5 cache write.
+${/claude/.test(first.model) ? "Cost is an estimate at $4 per million input tokens, $20 output, $0.20 cache read and $5 cache write." : "These runs used NVIDIA's free trial service, so there is no price to report. Time includes waiting when that service asked us to slow down."}
 
 ## Safety checks
 
@@ -118,8 +120,8 @@ async function main() {
   await q("update policy_accounts set submitted_on = $1::date - (current_date - submitted_on)", [RECEIVED.toISOString().slice(0, 10)]);
   const maya = (await q<Person>("select * from users where id='maya'"))[0];
   const keys = samples.map((s) => s.key).filter((k) => !wanted.length || wanted.includes(k)), todo = [...keys], results: Result[] = [];
-  console.log(dry ? "Dry run with hand-written results. No model is called.\n" : `Running the agents on ${keys.length} submissions, up to four at once.\n`);
-  await Promise.all([1, 2, 3, 4].map(async () => { for (let k = todo.shift(); k; k = todo.shift()) results.push(...(await runSample(k, maya))); }));
+  console.log(dry ? "Dry run with hand-written results. No model is called.\n" : `Running the agents on ${keys.length} submissions, two at a time.\n`);
+  await Promise.all([1, 2].map(async () => { for (let k = todo.shift(); k; k = todo.shift()) results.push(...(await runSample(k, maya))); }));
 
   const order = Object.keys(EXPECTED), text = report(results.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)));
   console.log(`\n${text}`);

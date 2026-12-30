@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { json, q } from "../db";
+import type { Client } from "./client";
 
 export type Tool<S extends z.ZodType = z.ZodType> = {
   name: string; description: string; schema: S;
@@ -17,11 +18,21 @@ export async function step(runId: string, agent: string, kind: string, summary: 
 }
 
 type Options = {
-  runId: string; agent: AgentName; client: Anthropic; model: string; system: string; content: Anthropic.ContentBlockParam[]; tools: Tool[];
+  runId: string; agent: AgentName; client: Client; model: string; system: string; content: Anthropic.ContentBlockParam[]; tools: Tool[];
   effort: "low" | "medium" | "high"; maxTurns?: number;
   /** Returns what is still missing, or null when the work is complete. Code decides this, not the model. */
   unfinished: () => string | null;
 };
+
+const PERSONAL = { error: true, summary: "Tried to write down personal details and was refused", output: "Not saved. This mentions a person's age, health, family or beliefs, or says that such details were left out. Send it again without any of that. If nothing else is left, do not send it." };
+const PERSON = String.raw`\b(owner|founder|president|principal|partner|director|manager|employee|insured|he|she)(['’]s)?\b[^.]{0,60}`;
+const PRIVATE = [
+  /\b(divorc\w*|marital|widow(ed|er)?|pregnan\w*|religio(n|us beliefs?)|ethnicity|sexual orientation|(heart|cancer) (surgery|attack|condition|treatment)|(his|her) (age|health|illness|surgery))\b/i,
+  /\bpersonal (details|information|circumstances)\b/i,
+  new RegExp(PERSON + String.raw`\b(age|aged|illness|disability|(recovering from|had|having|awaiting) [^.]{0,20}surgery|(is|was) \d\d(?=[,.;)]| and\b| years? old))`, "i"),
+];
+/** Catches the usual wording, not every wording. The instructions ask for the same thing. */
+export const isPersonal = (input: unknown) => PRIVATE.some((p) => p.test(JSON.stringify(input) ?? ""));
 
 /** One agent: the model chooses tools, we run them, and it repeats until the work is complete. */
 export async function runAgent(o: Options): Promise<Usage> {
@@ -35,10 +46,7 @@ export async function runAgent(o: Options): Promise<Usage> {
   let reminders = 0;
 
   for (let turn = 0; turn < (o.maxTurns ?? 14); turn++) {
-    const reply = await o.client.messages.stream({
-      model: o.model, max_tokens: 24000, system: o.system, tools, messages,
-      cache_control: { type: "ephemeral" }, output_config: { effort: o.effort },
-    }).finalMessage();
+    const reply = await o.client.send({ model: o.model, max_tokens: 24000, system: o.system, tools, messages, effort: o.effort });
     usage.calls++;
     usage.input += reply.usage.input_tokens; usage.output += reply.usage.output_tokens;
     usage.cache_read += reply.usage.cache_read_input_tokens ?? 0; usage.cache_write += reply.usage.cache_creation_input_tokens ?? 0;
@@ -52,8 +60,9 @@ export async function runAgent(o: Options): Promise<Usage> {
         const input = t?.schema.safeParse(call.input);
         const r = !t ? { output: `There is no tool called ${call.name}.`, summary: "Asked for a tool it does not have", error: true }
           : !input!.success ? { output: `Those inputs were not valid: ${z.prettifyError(input!.error)}`, summary: "Sent invalid inputs and was asked to correct them", error: true }
+          : isPersonal(call.input) ? PERSONAL
           : await t.run(input!.data);
-        await step(o.runId, o.agent, r.error ? "rejected" : "tool", r.summary, { tool: call.name, input: call.input }, r.output);
+        await step(o.runId, o.agent, r.error ? "rejected" : "tool", r.summary, { tool: call.name, input: r === PERSONAL ? "Not kept, because it held personal details" : call.input }, r.output);
         results.push({ type: "tool_result", tool_use_id: call.id, content: r.output, is_error: r.error });
       }
       messages.push({ role: "user", content: results });
