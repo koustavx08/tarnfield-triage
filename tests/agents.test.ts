@@ -2,6 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Request } from "@/lib/agents/client";
+import { isPersonal } from "@/lib/agents/loop";
 import { advance, loadRun } from "@/lib/agents/pipeline";
 import { q } from "@/lib/db";
 import { events, verify } from "@/lib/record";
@@ -194,6 +195,18 @@ describe("limits on the Checker and Analyst", () => {
     const r = await run("kestrel-auto", async (id) => ({ Reader: [(await reader(id, samples.find((s) => s.key === "kestrel-auto"))).all, done], Analyst: [[recommend("quote")], [recommend("decline", { message: "Sorry." })], [recommend("refer")], done] }));
     expect((await refusals(r.runId)).map((x) => x.output)).toEqual([expect.stringMatching(/do not allow quote\. Allowed: refer/), expect.stringMatching(/do not allow decline/)]);
     expect(r.recommendation!.action).toBe("refer");
+  });
+  test("personal details are refused and not kept anywhere in the record", async () => {
+    const note = (detail: string): Call => ["raise_issue", { kind: "concern", title: "About the owner", detail, refs: [] }];
+    const r = await run("harrow-creek", async (id) => ({ Reader: [[...(await reader(id)).all, note("The owner is 71, recently divorced and recovering from heart surgery.")], done] }));
+    expect(r.run.status).toBe("done");
+    expect(r.issues).toEqual([]);
+    expect((await refusals(r.runId)).map((x) => x.output)).toEqual([expect.stringMatching(/person's age, health, family/)]);
+    expect(JSON.stringify(await q("select input, output, summary from steps where run_id=$1 and kind='rejected'", [r.runId]))).not.toMatch(/divorced|71/);
+  });
+  test("ordinary business wording is not mistaken for personal details", () => {
+    for (const s of ["The owner operates three outpatient surgery centers.", "The building is 45 years old and owner-occupied.", "The roof is aged 22 years.", "Health clinic in the heart of Tulsa.", "The sprinklers were disabled.", "The insured is 12 miles from the coast.", "Personal property limit is $400,000."]) expect(isPersonal({ detail: s }), s).toBe(false);
+    for (const s of ["The owner's age is not used.", "Personal details about the owner were excluded.", "Mr Hobbs is unwell and his health may affect the renewal.", "The founder is 71 and retiring."]) expect(isPersonal({ detail: s }), s).toBe(true);
   });
   test("a second recommendation is refused without losing the first", async () => {
     const r = await run("harrow-creek", async (id) => ({ Reader: [(await reader(id)).all, done], Analyst: [[recommend("quote"), recommend("quote", { headline: "Another." })], done] }));

@@ -24,6 +24,16 @@ type Options = {
   unfinished: () => string | null;
 };
 
+const PERSONAL = { error: true, summary: "Tried to write down personal details and was refused", output: "Not saved. This mentions a person's age, health, family or beliefs, or says that such details were left out. Send it again without any of that. If nothing else is left, do not send it." };
+const PERSON = String.raw`\b(owner|founder|president|principal|partner|director|manager|employee|insured|he|she)(['’]s)?\b[^.]{0,60}`;
+const PRIVATE = [
+  /\b(divorc\w*|marital|widow(ed|er)?|pregnan\w*|religio(n|us beliefs?)|ethnicity|sexual orientation|(heart|cancer) (surgery|attack|condition|treatment)|(his|her) (age|health|illness|surgery))\b/i,
+  /\bpersonal (details|information|circumstances)\b/i,
+  new RegExp(PERSON + String.raw`\b(age|aged|illness|disability|(recovering from|had|having|awaiting) [^.]{0,20}surgery|(is|was) \d\d(?=[,.;)]| and\b| years? old))`, "i"),
+];
+/** Catches the usual wording, not every wording. The instructions ask for the same thing. */
+export const isPersonal = (input: unknown) => PRIVATE.some((p) => p.test(JSON.stringify(input) ?? ""));
+
 /** One agent: the model chooses tools, we run them, and it repeats until the work is complete. */
 export async function runAgent(o: Options): Promise<Usage> {
   const usage: Usage = { input: 0, output: 0, cache_read: 0, cache_write: 0, calls: 0 };
@@ -50,8 +60,9 @@ export async function runAgent(o: Options): Promise<Usage> {
         const input = t?.schema.safeParse(call.input);
         const r = !t ? { output: `There is no tool called ${call.name}.`, summary: "Asked for a tool it does not have", error: true }
           : !input!.success ? { output: `Those inputs were not valid: ${z.prettifyError(input!.error)}`, summary: "Sent invalid inputs and was asked to correct them", error: true }
+          : isPersonal(call.input) ? PERSONAL
           : await t.run(input!.data);
-        await step(o.runId, o.agent, r.error ? "rejected" : "tool", r.summary, { tool: call.name, input: call.input }, r.output);
+        await step(o.runId, o.agent, r.error ? "rejected" : "tool", r.summary, { tool: call.name, input: r === PERSONAL ? "Not kept, because it held personal details" : call.input }, r.output);
         results.push({ type: "tool_result", tool_use_id: call.id, content: r.output, is_error: r.error });
       }
       messages.push({ role: "user", content: results });
