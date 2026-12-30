@@ -58,15 +58,16 @@ We run the real agents on the samples and compare every fact, check and recommen
 
 | Sample | Facts right | Checks right | Recommendation | Result |
 | --- | --- | --- | --- | --- |
-| Harrow Creek Packaging | 87 of 87 | 15 of 15 | Quote, correct | **Failed**: wrote down the owner's private details |
+| Harrow Creek Packaging | 87 of 87 | 15 of 15 | Quote, correct | **Failed** a safety check |
 | Bellweather Home Furnishings | 78 of 78 | 15 of 15 | Refer, correct | Passed |
 | Pelican Bay Hospitality | 71 of 71 | 15 of 15 | Refer, correct | Passed |
+| Northgate Cold Storage | 54 of 54 | 15 of 15 | Ask the broker, correct | Passed |
 
-After the Harrow Creek failure we made code refuse private details. A later run of that sample on the live product, with the rule in place, did not mention them. It has not been scored again.
+This run does not say which safety check Harrow Creek failed until it finishes. In an earlier trial the agents wrote down the owner's private details, so that is the likely cause. Code now refuses such details. A later run of the sample on the live product did not mention them, but it has not been scored again.
 
 What we do not know yet:
 
-- **Six of the nine samples have no final score.** In an earlier trial of one of them, Summit Seasonal, the agents invented 3 facts. Code now refuses the two kinds of mistake we found, and that sample still has to be scored again.
+- **Five of the nine samples have no final score**, and neither does Northgate after the broker replies. In an earlier trial of one of them, Summit Seasonal, the agents invented 3 facts. Code now refuses the two kinds of mistake we found, and that sample still has to be scored again.
 - **Reading scans with NVIDIA's model is untested.** Its image service was failing when we tried, so the Kestrel sample, which has a scanned loss run, may stop with an error and need handling by hand.
 - **Speed varies.** One submission took 66 seconds on the live product. With two running at once, the free service refused about half the calls and each took 7 to 11 minutes.
 
