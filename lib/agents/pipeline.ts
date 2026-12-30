@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import { type Action, type Check, ruleTitle } from "../checks";
-import { type Db, json, one, q, tx } from "../db";
+import { type Db, json, one, pool, q, tx } from "../db";
 import type { Doc } from "../documents";
 import { applyCorrections, type Correction, type Fact } from "../facts";
 import { GUIDE_VERSION, PRINCIPLES, RULES } from "../guide";
@@ -22,13 +22,16 @@ const LEASE = "60 seconds";
 const PROMPT_HASH = createHash("sha256").update(READER_PROMPT + CHECKER_PROMPT + ANALYST_PROMPT + JSON.stringify([RULES, PRINCIPLES])).digest("hex").slice(0, 12);
 
 /** Everything an agent run produced, with people's corrections applied. */
-export async function loadRun(runId: string) {
-  const run = (await one<Run>("select * from runs where id=$1", [runId]))!;
+export async function loadRun(runId: string, db: Db = pool) {
+  // Inside a transaction, pass its connection. Asking for a second one there could wait on itself forever.
+  const get = async <T,>(sql: string, id: string) => (await db.query<T>(sql, [id])).rows;
   const byNumber = <T extends { id: string }>(rows: T[]) => rows.sort((a, b) => +a.id.slice(1) - +b.id.slice(1));
-  const [raw, corrections, issues, checks, recommendation] = await Promise.all([
-    q<Fact>("select * from facts where run_id=$1", [run.facts_run]), q<Correction>("select * from corrections where run_id=$1 order by id", [run.facts_run]),
-    q<Issue>("select * from issues where run_id=$1", [run.facts_run]), q<Check>("select * from checks where run_id=$1", [runId]), one<Recommendation>("select * from recommendations where run_id=$1", [runId]),
-  ]);
+  const run = (await get<Run>("select * from runs where id=$1", runId))[0];
+  const raw = await get<Fact>("select * from facts where run_id=$1", run.facts_run);
+  const corrections = await get<Correction>("select * from corrections where run_id=$1 order by id", run.facts_run);
+  const issues = await get<Issue>("select * from issues where run_id=$1", run.facts_run);
+  const checks = await get<Check>("select * from checks where run_id=$1", runId);
+  const recommendation = (await get<Recommendation>("select * from recommendations where run_id=$1", runId))[0];
   const order = RULES.map((r) => r.id);
   return {
     run, corrections, original: byNumber(raw), facts: byNumber(applyCorrections(raw, corrections)), issues: byNumber(issues), recommendation,

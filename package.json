@@ -9,7 +9,9 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "samples": "tsx scripts/make-samples.ts"
+    "samples": "tsx scripts/make-samples.ts",
+    "setup": "tsx --env-file-if-exists=.env.local scripts/setup.ts",
+    "dev:data": "tsx scripts/dev-data.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
