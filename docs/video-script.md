@@ -76,6 +76,6 @@ Switch person > Helen. Overview.
 
 - **What if the agents are wrong?** An assistant checks the facts first, and the underwriter sees the evidence against the recommendation too. Corrections are recorded.
 - **Will people just click agree?** Nothing is preselected, a written reason is always required, and the overview shows the disagreement rate. A rate near zero is worth investigating.
-- **Does it use personal details about owners?** It is told not to record them, and one sample tests this.
+- **Does it use personal details about owners?** It is told not to record them, code refuses the usual wording, and one sample tests this.
 - **What happens when it breaks?** The submission stays in the queue marked as stopped. Someone can try again or handle it by hand.
-- **What does it cost?** See the evaluation page for the measured cost per submission.
+- **What does it cost?** This demonstration runs on NVIDIA's free trial, so I have no real cost per submission yet. At 1,200 a month you would need a paid model service, and the evaluation page shows how many tokens a submission uses.

@@ -2,7 +2,7 @@
 
 Agents prepare commercial insurance submissions. An assistant checks their work against the original documents. An underwriter decides.
 
-**Live product:** LIVE_URL (choose any person to sign in; there is no password)
+**Live product:** https://tarnfield-triage-lac.vercel.app (choose any person to sign in; there is no password)
 
 Tarnfield Commercial Insurance is a fictional client. All companies, people and documents here are made up.
 
@@ -40,6 +40,8 @@ They are real agents: the model chooses which tools to use, sees the results, an
 
 ### What the agents cannot do
 
+They cannot record a person's age, health, family or beliefs. Code refuses the usual wording and keeps the attempt out of the record.
+
 They cannot decide, send an email, or overrule a correction a person made to the same documents. Only an underwriter can record a decision. The server checks their role and authority limit, and the database refuses anyone else.
 
 Documents are treated as evidence, never as instructions. One sample carries planted text telling "automated systems" to approve it.
@@ -63,17 +65,17 @@ npm install
 npm run dev
 ```
 
-The agents need access to Claude, in one of two ways:
+The agents need a model. Put a key in `.env.local`:
 
 ```bash
-vercel link && vercel env pull .env.local   # Vercel AI Gateway
-ant auth login                              # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+NVIDIA_API_KEY=...      # what the live product uses
+ANTHROPIC_API_KEY=...   # used if there is no NVIDIA key
 ```
 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Tests. No model or network needed |
-| `npm run eval` | Runs the real agents on every sample and scores them. This costs money |
+| `npm run eval` | Runs the real agents on every sample and scores them. With Claude this costs money |
 | `npm run eval -- --dry` | Tests the scoring with hand-written results, free |
 | `npm run dev:data` | Fills the local database with hand-written results, for working on screens |
 | `npm run setup` | Creates tables and samples in a hosted database |
@@ -82,13 +84,17 @@ ant auth login                              # or set ANTHROPIC_API_KEY, ant CLI:
 | --- | --- |
 | `TARNFIELD_DATABASE_URL` | Hosted Postgres |
 | `SESSION_SECRET` | Signs the sign-in cookie. Required in production |
-| `ANTHROPIC_API_KEY` | Optional. Otherwise the deployment signs in to Vercel AI Gateway by itself |
-| `AGENT_MODEL` | Default `claude-opus-5-6` |
-| `DAILY_RUN_LIMIT` | Default 40. Protects the budget, because the link is public |
+| `NVIDIA_API_KEY` | Runs the agents on NVIDIA's hosted models |
+| `ANTHROPIC_API_KEY` | Runs the agents on Claude when there is no NVIDIA key. With neither key, they use Claude through Vercel AI Gateway |
+| `AGENT_MODEL` | Default `nvidia/nemotron-3-ultra-550b-a55b`, or `claude-opus-5-6` without an NVIDIA key |
+| `SCAN_MODEL` | NVIDIA only. Reads files that contain scanned pages. Default `nvidia/nemotron-3.5-super-vl-120b-a12b` |
+| `DAILY_RUN_LIMIT` | Default 40. Protects the allowance, because the link is public |
 
 ## How it is built
 
-Next.js and Postgres (Neon) on Vercel, with Claude Opus 5.6 through the official Anthropic SDK.
+Next.js and Postgres (Neon) on Vercel. The agents run on NVIDIA's hosted Nemotron 3 Ultra. It cannot see pictures, so a file with scanned pages is read by Nemotron 3.5 Super VL. The record names the models used.
+
+The agents do not depend on one supplier. [lib/agents/client.ts](lib/agents/client.ts) describes what they need from a model, and NVIDIA and Claude each supply it.
 
 ```
 app/           pages, server actions, API routes
@@ -129,5 +135,6 @@ About the demonstration
 1. Replace the stand-ins: mailbox, policy system, hazard service, single sign-on.
 2. Score the agents on a few hundred past Tarnfield submissions. Nine made-up ones show that the design works, not how accurate it would be on yours.
 3. Run beside the current process for a few weeks and compare decisions before relying on it.
-4. Have Compliance review the design against the state rules on insurers' use of AI, and agree how long records and files are kept. Claude Opus 5.6 requires 30-day data retention by the model provider, which needs approval too.
-5. Copy the latest record hash daily to separate storage.
+4. Have Compliance review the design against the state rules on insurers' use of AI, and agree how long records and files are kept. The model supplier's terms for storing client data need approval too.
+5. Move to a paid model service. The demonstration uses NVIDIA's free trial, which limits calls per minute and makes no promise to be available. 1,200 submissions a month needs more than that.
+6. Copy the latest record hash daily to separate storage.
