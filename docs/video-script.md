@@ -66,7 +66,7 @@ Switch person > Helen. Overview.
 
 ## 8:30 What is real and what is next (1 minute)
 
-> The agents are real, and I scored them against known answers. The results are in the repository, including anything they got wrong. Your inbox, policy system, hazard data and sign-in are stand-ins.
+> The agents are real, and I scored them against known answers. The results so far are in the README, including what they got wrong and what is not tested yet. Your inbox, policy system, hazard data and sign-in are stand-ins.
 >
 > I left out pricing and automatic declines on purpose. Next, I would score the agents on a few hundred of your past submissions, then run them beside your current process before anyone relies on them.
 >
@@ -78,4 +78,4 @@ Switch person > Helen. Overview.
 - **Will people just click agree?** Nothing is preselected, a written reason is always required, and the overview shows the disagreement rate. A rate near zero is worth investigating.
 - **Does it use personal details about owners?** It is told not to record them, code refuses the usual wording, and one sample tests this.
 - **What happens when it breaks?** The submission stays in the queue marked as stopped. Someone can try again or handle it by hand.
-- **What does it cost?** This demonstration runs on NVIDIA's free trial, so I have no real cost per submission yet. At 1,200 a month you would need a paid model service, and the evaluation page shows how many tokens a submission uses.
+- **What does it cost?** This demonstration runs on NVIDIA's free trial, so I have no real cost per submission yet. At 1,200 a month you would need a paid model service, and I would measure the cost per submission before you commit to one.

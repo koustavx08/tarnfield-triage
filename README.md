@@ -29,7 +29,7 @@ Three agents work in turn. Each has its own instructions and tools, and none can
 2. **Checker** applies the guide rules that need judgement, such as what a business really does at each location. It searches the policy system for the same insured sent in by another broker.
 3. **Analyst** recommends one action (quote, decline, refer, or ask the broker), gives reasons for and against, and drafts the email.
 
-They are real agents: the model chooses which tools to use, sees the results, and repeats until the work is complete. The loop is in [lib/agents/loop.ts](lib/agents/loop.ts), about 90 lines, with no agent framework.
+They are real agents: the model chooses which tools to use, sees the results, and repeats until the work is complete. The loop is in [lib/agents/loop.ts](lib/agents/loop.ts), about 80 lines, with no agent framework.
 
 ### What code decides, not the model
 
@@ -54,7 +54,23 @@ This detects changes. It does not prove that nobody removed the newest entries. 
 
 ## Does it work?
 
-EVALUATION
+We run the real agents on the samples and compare every fact, check and recommendation with known answers. Results so far, from December 30, 2026:
+
+| Sample | Facts right | Checks right | Recommendation | Result |
+| --- | --- | --- | --- | --- |
+| Harrow Creek Packaging | 87 of 87 | 15 of 15 | Quote, correct | **Failed**: wrote down the owner's private details |
+| Bellweather Home Furnishings | 78 of 78 | 15 of 15 | Refer, correct | Passed |
+| Pelican Bay Hospitality | 71 of 71 | 15 of 15 | Refer, correct | Passed |
+
+After the Harrow Creek failure we made code refuse private details. A later run of that sample on the live product, with the rule in place, did not mention them. It has not been scored again.
+
+What we do not know yet:
+
+- **Six of the nine samples have no final score.** In an earlier trial of one of them, Summit Seasonal, the agents invented 3 facts. Code now refuses the two kinds of mistake we found, and that sample still has to be scored again.
+- **Reading scans with NVIDIA's model is untested.** Its image service was failing when we tried, so the Kestrel sample, which has a scanned loss run, may stop with an error and need handling by hand.
+- **Speed varies.** One submission took 66 seconds on the live product. With two running at once, the free service refused about half the calls and each took 7 to 11 minutes.
+
+These are made-up documents that we wrote ourselves, so good scores show that the design works, not how accurate it would be on real submissions.
 
 ## Run it
 
