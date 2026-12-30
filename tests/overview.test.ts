@@ -3,6 +3,7 @@ import { differs, filterRecords, getRecord, listRecords } from "@/components/rec
 import type { Person } from "@/lib/checks";
 import { q } from "@/lib/db";
 import { byBroker, type Case, corrections, disagreements, firstResponse, loadOverview, median, openWork, outcomes, type Ruling, share } from "@/lib/overview";
+import { log } from "@/lib/record";
 import { ready } from "@/lib/seed";
 import { correctFact, decide, runAgents, sendToUnderwriter } from "@/lib/submissions";
 import { fixtureRun } from "./fixture";
@@ -83,6 +84,10 @@ test("the record covers every run and separates corrections a run used from late
   const { cases, readings } = await loadOverview();
   expect(cases.every((c) => c.simulated)).toBe(true);
   expect(readings).toEqual([{ submission_id: id, facts: record.runs[1].facts_used.length, corrected: 1 }]);
+
+  expect(record.runs[1].corrections[0].carried_over).toBe(false);
+  await log(id, { actorKind: "system", actor: "Tarnfield Triage", type: "correction_kept", text: "Kept", detail: { run: first, fact: "F1", field: "value" } });
+  expect((await getRecord(id))!.runs[0].corrections[0].carried_over).toBe(true);
 
   await q("update documents set bytes='changed' where id=$1", [record.documents[0].id]);
   expect((await getRecord(id))!.integrity.documents_unchanged).toBe(false);

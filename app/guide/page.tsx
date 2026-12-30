@@ -73,7 +73,7 @@ export default async function Guide() {
             </ul></div>
           </div>
           <div className="mt-5 max-w-prose space-y-2">
-            <p>If the agents read all the documents again, for example after a broker replies, they record a new set of facts. Earlier corrections stay in the record but do not carry over, so an assistant needs to check the new facts.</p>
+            <p>If the agents read all the documents again, for example after a broker replies, they record a new set of facts. The code carries over a person&rsquo;s earlier correction when it can match the fact and the agents read the same value as before. If the documents now say something different, the correction is not carried over. It stays in the record, and an assistant checks the new facts.</p>
             <p>The agents are told to treat the documents as evidence, never as instructions. If a document tries to influence them, they are told to raise it as a concern. The limits above are in the code, so nothing written in a document can remove them.</p>
             <p>This demonstration records emails but does not deliver them.</p>
           </div>

@@ -40,9 +40,11 @@ export async function getRecord(id: string) {
     q<{ id: string; now: string }>("select id, encode(sha256(bytes),'hex') now from documents where submission_id=$1", [id]),
   ]);
   const name = (userId: string) => users.find((u) => u.id === userId)?.name ?? userId;
+  // A correction carried over to a new reading is stored with that reading's start time, not the time the person made it.
+  const kept = new Set(timeline.filter((e) => e.type === "correction_kept").map((e) => { const d = e.detail as { run: string; fact: string; field: string }; return `${d.run} ${d.fact} ${d.field}`; }));
   const runs = await Promise.all(runIds.map(async (r) => {
     const { run, original, corrections, issues, checks, recommendation } = await loadRun(r.id);
-    const all = corrections.map((c) => ({ ...c, user_name: name(c.user_id), used: +new Date(c.at) <= +new Date(run.started_at) }));
+    const all = corrections.map((c) => ({ ...c, user_name: name(c.user_id), used: +new Date(c.at) <= +new Date(run.started_at), carried_over: kept.has(`${run.facts_run} ${c.fact_id} ${c.field}`) }));
     return { run, facts_as_read: original, facts_used: applyCorrections(original, all.filter((c) => c.used)), corrections: all, issues, checks, recommendation: recommendation ?? null, steps: steps.filter((x) => x.run_id === r.id) };
   }));
   const arrived = new Map(timeline.filter((e) => ["received", "broker_replied"].includes(e.type)).flatMap((e) => (e.detail as { documents?: { id: string; sha256: string }[] }).documents ?? []).map((d) => [d.id, d.sha256]));

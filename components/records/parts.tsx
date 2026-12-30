@@ -73,7 +73,7 @@ export function Facts({ r, documents }: { r: RecordRun; documents: SubmissionRec
         <Table label={`Corrections to the facts in agent run ${r.run.id}`} head={["Fact", "Change", "Who and when", "Why", "Used in this run"]}>
           {r.corrections.map((c, i) => {
             const field = fieldName(c.fact_id, c.field);
-            return <tr key={i}><th scope="row" className="font-semibold">{named(c.fact_id)}</th><td>{label(field)}: {show(field, c.old_value)} to {show(field, c.new_value)}</td><td>{c.user_name}<span className="block text-sm text-soft"><When at={c.at} /></span></td><td>{c.reason}</td><td>{c.used ? "Yes" : "No, made after it started"}</td></tr>;
+            return <tr key={i}><th scope="row" className="font-semibold">{named(c.fact_id)}</th><td>{label(field)}: {show(field, c.old_value)} to {show(field, c.new_value)}</td><td>{c.user_name}<span className="block text-sm text-soft">{c.carried_over ? "Carried over from an earlier reading. The timeline shows when it was made." : <When at={c.at} />}</span></td><td>{c.reason}</td><td>{c.used ? "Yes" : "No, made after it started"}</td></tr>;
           })}
         </Table>
       )}
