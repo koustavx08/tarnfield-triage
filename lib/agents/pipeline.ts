@@ -49,6 +49,7 @@ export async function startRun(db: Db, submissionId: string, kind: "full" | "rec
   const last = sub.current_run ? (await db.query<Run>("select * from runs where id=$1", [sub.current_run])).rows[0] : undefined;
   if (last?.status === "running") throw new Error("The agents are already working on this submission.");
   if (kind === "recheck" && !last) throw new Error("There is nothing to check again yet.");
+  if (kind === "recheck" && (await db.query<Run>("select * from runs where id=$1", [last!.facts_run])).rows[0].stage === "read") throw new Error("The agents did not finish reading the documents. Start a full read instead.");
   const id = randomUUID().slice(0, 8);
   await db.query("insert into runs (id,submission_id,kind,facts_run,stage,status,model,guide_version,prompt_hash,started_by) values ($1,$2,$3,$4,$5,'running','pending',$6,$7,$8)",
     [id, submissionId, kind, kind === "recheck" ? last!.facts_run : id, kind === "recheck" ? "check" : "read", GUIDE_VERSION, PROMPT_HASH, startedBy]);

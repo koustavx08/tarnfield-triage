@@ -27,7 +27,7 @@ async function addDocuments(db: Db, sid: string, body: string, files: Upload[]) 
   const all: Upload[] = [{ name: n ? "Broker reply.txt" : "Covering email.txt", bytes: new TextEncoder().encode(body) }, ...files];
   const saved = [];
   for (const [i, f] of all.entries()) {
-    const { kind, pages } = await readPages(f.name, f.bytes).catch((e) => refuse(e instanceof Error && /not a|pages/.test(e.message) ? e.message : `We could not open ${f.name}. It may be damaged or password-protected.`));
+    const { kind, pages } = await readPages(f.name, f.bytes).catch((e) => refuse(e instanceof Error && /not a|pages|500 rows/.test(e.message) ? e.message : `We could not open ${f.name}. It may be damaged or password-protected.`));
     const d = { id: `${sid}-D${n + i + 1}`, name: f.name.replace(/\.txt$/, ""), sha256: sha256(f.bytes) };
     await db.query("insert into documents (id,submission_id,name,kind,sha256,bytes,pages) values ($1,$2,$3,$4,$5,$6,$7)", [d.id, sid, d.name, kind, d.sha256, Buffer.from(f.bytes), json(pages)]);
     saved.push(d);
@@ -80,7 +80,7 @@ export async function correctFact(id: string, p: Person, c: { factId: string; fi
     if (s.status !== "check") refuse("Facts can only be corrected while the submission is with an assistant.");
     const r = await loadRun(s.current_run!, db);
     const f = r.facts.find((x) => x.id === c.factId) ?? refuse("That fact does not exist.");
-    if (!(c.field in f.data) || Array.isArray(f.data[c.field]) || c.field === "number" || c.field === "open") refuse("That detail cannot be edited.");
+    if (!Object.hasOwn(f.data, c.field) || Array.isArray(f.data[c.field]) || c.field === "number" || c.field === "open") refuse("That detail cannot be edited.");
     const name = c.field === "value" ? f.key! : c.field;
     let next: unknown;
     try { next = parseValue(name, c.value); } catch (e) { refuse((e as Error).message); }

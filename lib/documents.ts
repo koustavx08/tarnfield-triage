@@ -13,18 +13,20 @@ export async function readPages(name: string, bytes: Uint8Array): Promise<{ kind
     const { extractText, getDocumentProxy } = await import("unpdf");
     const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: false });
     if (text.length > 60) throw new Error(`${name} has ${text.length} pages. The limit is 60.`);
-    return { kind: "pdf", pages: text.map((t, i) => ({ label: `Page ${i + 1}`, text: t })) };
+    return { kind: "pdf", pages: text.map((t, i) => ({ label: `Page ${i + 1}`, text: t.replaceAll("\0", "") })) };
   }
   if (/\.xlsx$/i.test(name)) {
     const { default: read } = await import("read-excel-file/node");
     const sheets = (await read(Buffer.from(bytes))) as unknown as { sheet: string; data: unknown[][] }[];
     const pages = sheets.map(({ sheet, data }) => {
+      if (data.slice(500).flat().some((v) => v != null)) throw new Error(`${name} has more than 500 rows on ${sheet}. The limit is 500.`);
       const rows = data.slice(0, 500).map((r, y) =>
         r.map((v, x) => ({ ref: `${column(x)}${y + 1}`, value: v == null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(v) })).filter((c) => c.value !== ""));
       return { label: sheet, rows, text: rows.filter((r) => r.length).map((r) => r.map((c) => `${c.ref}: ${c.value}`).join(" | ")).join("\n") };
     });
     return { kind: "sheet", pages };
   }
+  if (/\.(txt|eml)$/i.test(name) && bytes.includes(0)) throw new Error(`${name} is not a readable text file.`);
   if (/\.(txt|eml)$/i.test(name)) return { kind: "email", pages: [{ label: "Email", text: Buffer.from(bytes).toString("utf8") }] };
   throw new Error(`${name} is not a file type we can read. Send PDF, XLSX or TXT.`);
 }
@@ -32,6 +34,9 @@ export async function readPages(name: string, bytes: Uint8Array): Promise<{ kind
 const squash = (s: string) => s.toLowerCase().replace(/[\s\u00a0]+/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-");
 
 export type Source = { ok: true; quote: string; verified: boolean } | { ok: false; why: string };
+
+/** One fact can need two places: a schedule row, and the broker's reply that fills its gap. */
+export const alsoIn = (quote: string, more: { document: string; location: string; quote: string }[]) => [quote, ...more.map((m) => `${m.document}, ${m.location}: ${m.quote}`)].join("\nAlso in ");
 
 /** Confirms that a source the agent cites really is in the document. */
 export function checkSource(doc: Doc | undefined, locator: string, quote: string): Source {

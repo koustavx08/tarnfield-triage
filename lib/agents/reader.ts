@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { json, q } from "../db";
-import { type Doc, checkSource, unsupportedNumbers } from "../documents";
+import { type Doc, alsoIn, checkSource, unsupportedNumbers } from "../documents";
 import { ClaimData, type Fact, FIELDS, type FieldKey, LocationData, LossesData, locationTotal, scheduleTotal, value } from "../facts";
 import { money } from "../format";
 import { runAgent, tool } from "./loop";
@@ -12,7 +12,7 @@ export const READER_PROMPT = `You read new insurance submissions for Tarnfield C
 How to record
 - Record every field, every location, every loss run and every claim that the documents contain. Make each tool call as large as you can.
 - Every item needs a source. For a PDF or email, give the location (such as "Page 1") and a short quote copied exactly as printed. For a spreadsheet, give the cell range, such as Schedule!A4:O4, and leave the quote empty.
-- For a claim or a location, cite the whole row, so that every number you record is inside the source.
+- For a claim or a location, cite the whole row, so that every number you record is inside the source. If a later document, such as a broker's reply, gives a value the schedule leaves blank, record it with the location and cite that second place in "also".
 - If something is not in the documents, use null. Never estimate, and never fill a gap from general knowledge.
 - Record what each document says even when documents disagree, then raise a conflict that names both figures. For a field that appears twice, record the application's version.
 - If a newer loss run covers the same years or claims as an older one, record the older report's details once from the newer report and do not record duplicates.
@@ -29,26 +29,41 @@ Write titles and details in plain, short sentences.`;
 
 const Source = { document: z.string().describe("Document id, such as D1"), location: z.string().describe('"Page 1", "Email", or a cell range such as Schedule!A4:O4'), quote: z.string().describe("Exact words from the document. Empty for spreadsheets.") };
 
+type Tried = { name: string; result: string | { why: string } };
+const DUPLICATE = { why: "Already recorded." };
+/** How many refused items still need sending again. Without this, a refused claim could quietly disappear. */
+const outstanding = (before: number | null, tried: Tried[]) => {
+  const sent = tried.filter((t) => t.result !== DUPLICATE);
+  return Math.max(0, (before ?? 0) - sent.length) + sent.filter((t) => typeof t.result !== "string").length;
+};
+
 export async function read(ctx: Context) {
   const facts: Fact[] = [];
-  let issues = 0, schedulesDone = false, lossesDone = false;
+  let issues = 0, locationsLeft: number | null = null, lossesLeft: number | null = null; // null until first recorded
   const doc = (id: string): Doc | undefined => ctx.docs.find((d) => d.id === `${ctx.submissionId}-${id}`);
 
-  async function save(kind: Fact["kind"], key: FieldKey | null, data: Record<string, unknown>, s: { document: string; location: string; quote: string }): Promise<string | { why: string }> {
+  async function save(kind: Fact["kind"], key: FieldKey | null, data: Record<string, unknown>, s: { document: string; location: string; quote: string }, also: (typeof s)[] = []): Promise<string | { why: string }> {
     const d = doc(s.document);
     const src = checkSource(d, s.location, s.quote);
     if (!src.ok) return { why: src.why };
-    if (src.verified) {
+    const more = [];
+    for (const a of also) {
+      const x = checkSource(doc(a.document), a.location, a.quote);
+      if (!x.ok) return { why: `In "also": ${x.why}` };
+      more.push({ ...a, quote: x.quote, verified: x.verified });
+    }
+    const verified = src.verified && more.every((m) => m.verified);
+    if (verified) {
       const flat = kind === "losses" ? {} : kind === "location" ? { ...data, number: undefined, total: undefined } : data;
-      const stray = unsupportedNumbers(flat, src.quote);
+      const stray = unsupportedNumbers(flat, [src.quote, ...more.map((m) => m.quote)].join(" "));
       if (stray.length) return { why: `These numbers are not in the source you cited: ${stray.join(", ")}. Cite the whole row, or correct the number.` };
     }
-    const f: Fact = { id: `F${facts.length + 1}`, kind, key, data, doc_id: d!.id, locator: s.location, quote: src.quote, verified: src.verified };
+    const f: Fact = { id: `F${facts.length + 1}`, kind, key, data, doc_id: d!.id, locator: s.location, quote: alsoIn(src.quote, more), verified };
     facts.push(f);
     await q("insert into facts (run_id,id,kind,key,data,doc_id,locator,quote,verified) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [ctx.runId, f.id, kind, key, json(data), f.doc_id, f.locator, f.quote, f.verified]);
     return f.id;
   }
-  const report = (noun: string, tried: { name: string; result: string | { why: string } }[]) => {
+  const report = (noun: string, tried: Tried[]) => {
     const bad = tried.filter((t) => typeof t.result !== "string");
     const lines = tried.map((t) => (typeof t.result === "string" ? `${t.name}: saved as ${t.result}` : `${t.name}: NOT SAVED. ${t.result.why}`));
     return { output: lines.join("\n"), error: bad.length > 0, summary: `Recorded ${tried.length - bad.length} ${noun}${bad.length ? `. ${bad.length} refused because the source did not match` : ""}` };
@@ -73,14 +88,14 @@ export async function read(ctx: Context) {
     }),
     tool({
       name: "record_locations", description: "Record locations from the schedule of values. Call once with all of them. Pass an empty list if no schedule was supplied.",
-      schema: z.object({ locations: z.array(LocationData.extend(Source)) }),
+      schema: z.object({ locations: z.array(LocationData.extend({ ...Source, also: z.array(z.object(Source)).optional().describe("Only for values that the schedule leaves blank: where they were given instead") })) }),
       run: async ({ locations }) => {
         const tried = [];
-        for (const { document, location, quote, ...data } of locations) {
-          const result = facts.some((x) => x.kind === "location" && x.data.number === data.number) ? { why: "Already recorded." } : await save("location", null, data, { document, location, quote });
+        for (const { document, location, quote, also, ...data } of locations) {
+          const result = facts.some((x) => x.kind === "location" && x.data.number === data.number) ? DUPLICATE : await save("location", null, data, { document, location, quote }, also);
           tried.push({ name: `Location ${data.number}`, result });
         }
-        schedulesDone = tried.every((t) => typeof t.result === "string");
+        locationsLeft = outstanding(locationsLeft, tried);
         const r = report("locations", tried);
         const odd = locations.filter((l) => l.total != null && Math.abs(l.total - locationTotal(l)) > 1).map((l) => l.number);
         return { ...r, output: `${r.output}\nThe recorded locations add up to ${money(scheduleTotal(facts))}. The application total is ${value(facts, "stated_tiv") ?? "not recorded yet"}.${odd.length ? ` The row totals do not add up for locations ${odd.join(", ")}.` : ""}` };
@@ -91,12 +106,15 @@ export async function read(ctx: Context) {
       schema: z.object({ reports: z.array(LossesData.extend(Source)), claims: z.array(ClaimData.extend(Source)) }),
       run: async ({ reports, claims }) => {
         const tried = [];
-        for (const { document, location, quote, ...data } of reports) tried.push({ name: `Loss run ${data.carrier ?? ""}`, result: await save("losses", null, data, { document, location, quote }) });
+        for (const { document, location, quote, ...data } of reports) {
+          const twin = facts.some((x) => x.kind === "losses" && json(x.data) === json(data));
+          tried.push({ name: `Loss run ${data.carrier ?? ""}`, result: twin ? DUPLICATE : await save("losses", null, data, { document, location, quote }) });
+        }
         for (const { document, location, quote, ...data } of claims) {
           const twin = facts.some((x) => x.kind === "claim" && x.data.date === data.date && x.data.incurred === data.incurred && x.data.cause === data.cause);
-          tried.push({ name: `Claim ${data.date ?? ""} ${data.cause ?? ""}`, result: twin ? { why: "Already recorded." } : await save("claim", null, data, { document, location, quote }) });
+          tried.push({ name: `Claim ${data.date ?? ""} ${data.cause ?? ""}`, result: twin ? DUPLICATE : await save("claim", null, data, { document, location, quote }) });
         }
-        lossesDone = true;
+        lossesLeft = outstanding(lossesLeft, tried);
         return report("loss runs and claims", tried);
       },
     }),
@@ -123,7 +141,7 @@ export async function read(ctx: Context) {
   return runAgent({
     ...ctx, agent: "Reader", system: READER_PROMPT, content, tools, effort: "medium",
     unfinished: () => {
-      const left = [!facts.some((f) => f.kind === "field") && "Record the fields.", !schedulesDone && "Record the locations that were refused or not yet recorded, or pass an empty list if there are none.", !lossesDone && "Record the loss history."].filter(Boolean);
+      const left = [!facts.some((f) => f.kind === "field") && "Record the fields.", locationsLeft !== 0 && (locationsLeft ? "Record the locations that were refused." : "Record the locations, or pass an empty list if there are none."), lossesLeft !== 0 && (lossesLeft ? "Record the loss runs or claims that were refused." : "Record the loss history.")].filter(Boolean);
       return left.length ? left.join(" ") : null;
     },
   });
