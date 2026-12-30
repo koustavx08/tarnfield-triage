@@ -1,0 +1,14 @@
+{
+  "key": "alder-valley",
+  "broker": "Sierra Commercial Brokers",
+  "contact": "Joan Ferrell",
+  "email": "jferrell@sierracb.example",
+  "insured": "Alder Valley Foods, Inc.",
+  "subject": "Alder Valley Foods - snack manufacturer, Fresno",
+  "body": "Hello underwriting,\n\nPlease review Alder Valley Foods, Inc., a snack food processor in Fresno. The current carrier is non-renewing. The insured tells us the fryer issues are behind them.\n\nNeed date is February 20, 2027, so timing is tight.\n\nJoan Ferrell\nSierra Commercial Brokers",
+  "files": [
+    "Application.pdf",
+    "Schedule of values.xlsx",
+    "Pacific Industrial - currently valued losses.pdf"
+  ]
+}

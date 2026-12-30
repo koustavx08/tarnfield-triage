@@ -1,0 +1,14 @@
+{
+  "key": "larkspur-medical",
+  "broker": "Sierra Commercial Brokers",
+  "contact": "Joan Ferrell",
+  "email": "jferrell@sierracb.example",
+  "insured": "Larkspur Medical Properties, LLC",
+  "subject": "Larkspur Medical Properties - two medical office buildings",
+  "body": "Hello,\n\nPlease see attached for Larkspur Medical Properties, LLC, which owns two medical office buildings in Boise. Physician tenants only, no surgery centers.\n\nEffective March 5, 2027. Expiring premium is $41,000 with Bitterroot Mutual.\n\nJoan Ferrell\nSierra Commercial Brokers",
+  "files": [
+    "Application.pdf",
+    "Schedule of values.xlsx",
+    "Bitterroot loss runs.xlsx"
+  ]
+}

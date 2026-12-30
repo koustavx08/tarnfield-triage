@@ -1,0 +1,14 @@
+{
+  "key": "bellweather",
+  "broker": "Crestmark Insurance Services",
+  "contact": "Tom Aldous",
+  "email": "taldous@crestmark.example",
+  "insured": "Bellweather Home Furnishings, LLC",
+  "subject": "Bellweather Home Furnishings - property/GL submission",
+  "body": "Good morning,\n\nAttached is our submission for Bellweather Home Furnishings, LLC in Hickory, NC. They are a wholesale furniture distributor with a showroom. Clean loss history, long-standing client of ours.\n\nEffective date is February 15, 2027. Expiring premium is $91,500 and we need to be at or below that.\n\nLet me know what else you need.\n\nTom Aldous\nCrestmark Insurance Services",
+  "files": [
+    "Application.pdf",
+    "Schedule of values.xlsx",
+    "Bellweather loss history.xlsx"
+  ]
+}

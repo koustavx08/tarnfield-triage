@@ -1,0 +1,14 @@
+{
+  "key": "summit-seasonal",
+  "broker": "Crestmark Insurance Services",
+  "contact": "Tom Aldous",
+  "email": "taldous@crestmark.example",
+  "insured": "Summit Seasonal Wholesale, Inc.",
+  "subject": "Summit Seasonal Wholesale - new submission",
+  "body": "Good afternoon,\n\nPlease see the attached for Summit Seasonal Wholesale, Inc. They supply holiday and seasonal goods to independent retailers across Missouri, Kansas and Oklahoma.\n\nNo losses in five years. Effective March 10, 2027.\n\nTom Aldous\nCrestmark Insurance Services",
+  "files": [
+    "Application.pdf",
+    "Schedule of values.xlsx",
+    "Ozark loss runs.xlsx"
+  ]
+}

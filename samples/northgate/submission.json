@@ -1,0 +1,14 @@
+{
+  "key": "northgate",
+  "broker": "Lakeline Risk Partners",
+  "contact": "Marcus Webb",
+  "email": "mwebb@lakeline.example",
+  "insured": "Northgate Cold Storage Company",
+  "subject": "Submission - Northgate Cold Storage Co.",
+  "body": "Hi,\n\nNew one for you: Northgate Cold Storage Company, two refrigerated warehouses in the Fargo-Moorhead area. Ammonia refrigeration at both.\n\nI have three years of loss runs so far and am chasing the prior carrier for the rest. The client is also confirming square footage on the Moorhead building.\n\nEffective date 3/15/2027. Expiring premium $118,000.\n\nThanks,\nMarcus Webb\nLakeline Risk Partners",
+  "files": [
+    "Application.pdf",
+    "Schedule of values.xlsx",
+    "Loss run Dakota Farm and Fire.pdf"
+  ]
+}

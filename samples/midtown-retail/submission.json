@@ -1,0 +1,14 @@
+{
+  "key": "midtown-retail",
+  "broker": "Hollis & Grant",
+  "contact": "Dev Raman",
+  "email": "draman@hollisgrant.example",
+  "insured": "Midtown Retail Partners, LLC",
+  "subject": "Midtown Retail Partners - shopping centers",
+  "body": "Hi there,\n\nAttached is the submission for Midtown Retail Partners, LLC. They own three neighborhood shopping centers in the Kansas City area, all well occupied.\n\nEffective February 28, 2027. We have just started working with this client and are keen to place it with you.\n\nBest,\nDev Raman\nHollis & Grant",
+  "files": [
+    "Application.pdf",
+    "Schedule of values.xlsx",
+    "Heartland loss runs.pdf"
+  ]
+}
