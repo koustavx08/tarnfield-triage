@@ -77,6 +77,7 @@ export async function advance(runId: string): Promise<void> {
       const name = { read: "Reader", check: "Checker", recommend: "Analyst" }[stage];
       await step(runId, name, "start", { read: "Started reading the documents", check: "Started checking the appetite guide", recommend: "Started preparing the recommendation" }[stage], { stage });
       const usage = await { read, check, recommend }[stage](ctx);
+      if (stage === "read") await keepCorrections(ctx);
       await q("update runs set usage = usage || $2::jsonb where id=$1", [runId, json({ [stage]: usage })]);
       await recordStage(ctx, stage);
     }
@@ -95,6 +96,26 @@ export async function advance(runId: string): Promise<void> {
 async function clear(runId: string, stage: Stage) {
   const tables = { read: ["facts", "issues"], check: ["checks"], recommend: ["recommendations"] }[stage];
   for (const t of tables) await q(`delete from ${t} where run_id=$1`, [runId]);
+}
+
+/** When the agents read a submission again, people's earlier corrections still stand unless the documents now say something new. */
+async function keepCorrections(ctx: Context) {
+  const before = await one<{ id: string }>("select id from runs where submission_id=$1 and kind='full' and id<>$2 and exists (select 1 from facts where run_id=runs.id) order by started_at desc limit 1", [ctx.submissionId, ctx.runId]);
+  if (!before) return;
+  const [old, now] = [await loadRun(before.id), await loadRun(ctx.runId)];
+  const same = (a: Fact, b: Fact) => a.kind === b.kind && (a.kind === "field" ? a.key === b.key : a.kind === "location" ? a.data.number === b.data.number : a.kind === "claim" && a.data.date === b.data.date && a.data.line === b.data.line);
+  const latest = new Map(old.corrections.map((c) => [`${c.fact_id}.${c.field}`, c]));
+  await tx(async (db) => {
+    for (const c of latest.values()) {
+      const was = old.original.find((f) => f.id === c.fact_id)!;
+      const matches = now.original.filter((f) => same(f, was));
+      if (matches.length !== 1 || JSON.stringify(matches[0].data[c.field]) !== JSON.stringify(was.data[c.field])) continue;
+      const to = matches[0].id;
+      if (now.corrections.some((x) => x.fact_id === to && x.field === c.field)) continue;
+      await db.query("insert into corrections (run_id,fact_id,field,old_value,new_value,reason,user_id,at) select $1,$2,$3,$4,$5,$6,$7,started_at from runs where id=$1", [ctx.runId, to, c.field, json(was.data[c.field]), json(c.new_value), c.reason, c.user_id]);
+      await append(db, ctx.submissionId, { actorKind: "system", actor: "Tarnfield Triage", type: "correction_kept", text: "Kept an earlier correction after the documents were read again", detail: { run: ctx.runId, fact: to, field: c.field, from: was.data[c.field], to: c.new_value, reason: c.reason, corrected_by: c.user_id } });
+    }
+  });
 }
 
 /** Copies each stage's full result into the permanent record. */
