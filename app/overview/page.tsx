@@ -17,11 +17,11 @@ export default async function Overview() {
   const open = stages.reduce((a, s) => a + s.count, 0), disagreed = differed.reduce((a, d) => a + d.cases.length, 0), simulated = cases.filter((c) => c.simulated).length;
 
   return (
-    <Shell>
+    <Shell wide>
       <PageHead title="Overview">How quickly brokers hear back, what is waiting, and how often people change what the agents prepared.</PageHead>
       {simulated > 0 && <p className="mb-5 max-w-prose">{simulated} of {cases.length} submissions are pre-loaded samples. The time they had already waited when they were loaded is simulated, so every waiting time that includes them is too.</p>}
-      <div className="space-y-5">
-        <Panel title="Time to first response">
+      <div className="grid items-start gap-5 @5xl:grid-cols-2">
+        <Panel className="@5xl:col-span-2" title="Time to first response">
           {!response ? <p>No broker has had a response yet, so there is nothing to measure.</p> : (
             <>
               <Table label="Time to first response compared with the current process" width="min-w-[34rem]" head={["", "Typical time", "Answered within 24 hours"]}>
@@ -35,7 +35,7 @@ export default async function Overview() {
           <p className="mt-2 max-w-prose text-soft">A first response is an email to the broker, or a decision to quote or decline. A referral does not count. We measure elapsed time, including nights and weekends. The three working days is Tarnfield&rsquo;s own figure, and it is an average in working days, so the two are not exactly alike.</p>
         </Panel>
 
-        <Panel title="Open work">
+        <Panel className="@5xl:col-span-2" title="Open work">
           {!open ? <p>Nothing is open.</p> : (
             <Table label="Open submissions by stage" head={["Stage", "Submissions", <span key="bar" className="sr-only">Bar</span>, "Waiting longest, since received"]}>
               {stages.map((s) => <tr key={s.status}><th scope="row">{STATUS[s.status]}</th><td>{s.count || "None"}</td><td className="w-1/4"><div className="pt-1"><Bar value={s.count} max={open} /></div></td><td>{s.longest ? <><RecordLink id={s.longest.id}>{s.longest.insured}</RecordLink>, {since(s.longest.received_at, now)}</> : "None"}</td></tr>)}
@@ -79,7 +79,7 @@ export default async function Overview() {
           )}
         </Panel>
 
-        <Panel title="Submissions by broker">
+        <Panel className="@5xl:col-span-2" title="Submissions by broker">
           {!brokers.length ? <p>There are no submissions yet.</p> : (
             <Table label="Submissions by broker with outcomes" head={["Broker", "Received", "Quoted", "Declined", "Still open"]}>
               {brokers.map((b) => <tr key={b.broker}><th scope="row">{b.broker}</th><td>{b.received}</td><td>{b.quoted || "None"}</td><td>{b.declined || "None"}</td><td>{b.open || "None"}</td></tr>)}

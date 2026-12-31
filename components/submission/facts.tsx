@@ -14,7 +14,7 @@ const cell = "px-2 py-2";
 const Scan = () => <Tag tone="ask">Read from a scan, check it</Tag>;
 const editable = (f: Fact, fields: string[]): Editable[] => fields.map((k) => ({ field: k, label: label(k === "value" ? f.key! : k), value: String(f.data[k] ?? "") }));
 const Head = ({ names, edit }: { names: string[]; edit: boolean }) => <thead><tr>{names.map((n) => <th key={n} scope="col" className={`${cell} align-bottom text-sm font-semibold text-soft ${NUMBERS.includes(n) ? "text-right" : "text-left"}`}>{n === "number" ? "Location" : label(n)}</th>)}{edit && <td className={cell} />}</tr></thead>;
-const Wide = ({ name, children }: { name: string; children: ReactNode }) => <div role="region" aria-label={name} tabIndex={0} className="overflow-x-auto"><table className="w-full text-sm">{children}</table></div>;
+const Wide = ({ name, children }: { name: string; children: ReactNode }) => <div role="region" aria-label={name} tabIndex={0} className="relative overflow-x-auto [scrollbar-width:thin]"><table className="w-full text-sm">{children}</table></div>;
 
 export function FactsPanel({ id, run, people, docs, canEdit }: Props) {
   const { facts } = run;
@@ -49,7 +49,7 @@ export function FactsPanel({ id, run, people, docs, canEdit }: Props) {
         <section>
           <h3 className="mb-1 font-bold">Insured and coverage</h3>
           <dl className="divide-y divide-line">{fields.map((f) => (
-            <div key={f.id} className="py-2">
+            <div key={f.id} className="py-1.5">
               <div className="grid gap-x-3 sm:grid-cols-[11rem_minmax(0,1fr)_auto]">
                 <dt className="text-soft">{label(f.key!)}</dt>
                 <dd className="break-words"><SourceButton factId={f.id} title={from(f)}>{show(f.key!, f.data.value)}</SourceButton>{!f.verified && <span className="ml-2"><Scan /></span>}<Changes f={f} /></dd>

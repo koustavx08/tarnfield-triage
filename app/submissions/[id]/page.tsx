@@ -6,10 +6,12 @@ import { Shell } from "@/components/shell";
 import { buttonClass, PageHead, StatusTag } from "@/components/ui";
 import { FactsPanel } from "@/components/submission/facts";
 import { ChecksPanel, IssuesPanel, RecommendationPanel } from "@/components/submission/findings";
+import { AreaSummary } from "@/components/submission/areas";
 import { NextStep } from "@/components/submission/next-step";
 import { Workspace } from "@/components/submission/workspace";
 import type { Person } from "@/lib/checks";
 import { q } from "@/lib/db";
+import { worstByArea } from "@/lib/areas";
 import { value } from "@/lib/facts";
 import { date, dateTime, money, since } from "@/lib/format";
 import { requireUser } from "@/lib/session";
@@ -42,9 +44,12 @@ export default async function SubmissionPage({ params }: Props) {
   return (
     <Shell wide>
       <PageHead title={s.insured} aside={<Link href={`/submissions/${s.id}/record`} className={buttonClass()}>Full record</Link>} />
-      <div className="mb-5 flex flex-wrap items-start gap-x-8 gap-y-3">
-        <p className="flex items-center gap-2 font-semibold">{s.id} <StatusTag status={s.status} /></p>
-        <dl className="flex flex-wrap gap-x-8 gap-y-2">{details.map(([name, text]) => <div key={name}><dt className="text-sm text-soft">{name}</dt><dd className="font-semibold">{text}</dd></div>)}</dl>
+      <div className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-5 rounded-lg bg-panel p-5">
+        {facts?.recommendation && <AreaSummary worst={worstByArea(facts.checks)} />}
+        <div className="min-w-0 flex-1 basis-96">
+          <p className="mb-3 flex items-center gap-2 font-bold">{s.id} <StatusTag status={s.status} /></p>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 @2xl:grid-cols-3">{details.map(([name, text]) => <div key={name}><dt className="text-sm text-soft">{name}</dt><dd className="leading-snug font-bold break-words">{text}</dd></div>)}</dl>
+        </div>
       </div>
       <Workspace docs={documents.map(({ id, name, kind, pages }) => ({ id, name, kind, pages }))} sources={Object.fromEntries((facts?.facts ?? []).map((f) => [f.id, { docId: f.doc_id, locator: f.locator, quote: f.quote }]))}>
         {deciding ? <>{recommendation}{next}</> : <>{next}{recommendation}</>}

@@ -70,7 +70,7 @@ export default async function RecordPage({ params }: Props) {
               {others.map((r) => (
                 <details key={r.run.id} id={`run-${r.run.id}`} open={decisions.some((d) => d.run_id === r.run.id)}>
                   <summary className="font-semibold text-act">Run {r.run.id}, started {dateTime(r.run.started_at)}</summary>
-                  <div className="mt-3 border-l-2 border-line pl-4"><Sub>Recommendation</Sub><Recommendation r={r} /><Facts r={r} documents={documents} /><Sub>Guide checks</Sub><Checks r={r} /></div>
+                  <div className="mt-3"><Sub>Recommendation</Sub><Recommendation r={r} /><Facts r={r} documents={documents} /><Sub>Guide checks</Sub><Checks r={r} /></div>
                 </details>
               ))}
             </div>

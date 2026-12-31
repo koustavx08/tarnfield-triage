@@ -32,7 +32,7 @@ export function Viewer({ docs, shown, onChoose }: { docs: ViewerDoc[]; shown: Sh
   return (
     <div className="flex h-full flex-col">
       <div role="tablist" aria-label="Documents" onKeyDown={arrows} className="flex flex-wrap gap-1 border-b border-line p-2">
-        {docs.map((d) => <button key={d.id} type="button" role="tab" id={`tab-${d.id}`} aria-selected={d === doc} aria-controls="document" tabIndex={d === doc ? 0 : -1} onClick={() => onChoose(d.id)} className={`min-h-9 rounded-md px-3 text-left text-sm font-semibold ${d === doc ? "bg-act-wash text-act" : "text-soft hover:bg-wash hover:text-ink"}`}>{d.name}</button>)}
+        {docs.map((d) => <button key={d.id} type="button" role="tab" id={`tab-${d.id}`} aria-selected={d === doc} aria-controls="document" tabIndex={d === doc ? 0 : -1} onClick={() => onChoose(d.id)} className={`min-h-9 rounded-md px-3 text-left text-sm font-bold transition-colors ${d === doc ? "bg-act text-white" : "text-soft hover:bg-act-wash hover:text-act"}`}>{d.name}</button>)}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-line px-4 py-2 text-sm">
         <p className="text-soft">{shown.quote ? <>Source: <b className="text-ink">{shown.locator}</b></> : "Choose a fact to see where it came from."}</p>
@@ -49,7 +49,7 @@ function Email({ text, shown }: { text: string; shown: Shown }) {
   const mark = useRef<HTMLElement>(null);
   useEffect(() => reveal(mark.current), [shown.n]);
   const [span] = findQuote([text], shown.quote);
-  return <div className="rounded border border-line bg-panel p-4 break-words whitespace-pre-wrap">{span ? <>{text.slice(0, span.from)}<mark ref={mark} className="bg-mark text-ink">{text.slice(span.from, span.to)}</mark>{text.slice(span.to)}</> : text}</div>;
+  return <div className="rounded bg-panel p-5 break-words whitespace-pre-wrap">{span ? <>{text.slice(0, span.from)}<mark ref={mark} className="bg-mark text-ink">{text.slice(span.from, span.to)}</mark>{text.slice(span.to)}</> : text}</div>;
 }
 
 function Sheets({ doc, shown }: { doc: ViewerDoc; shown: Shown }) {

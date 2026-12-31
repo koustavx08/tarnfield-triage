@@ -15,7 +15,7 @@ const DONE = { quote: "decided to quote", decline: "decided to decline", refer: 
 /** The one thing to do now, for this person and this stage. */
 export function NextStep(p: Props) {
   const { title, body } = content(p), { submission: s, run } = p.view;
-  return <section aria-label="Next step" className="rounded-lg border-2 border-act bg-panel p-4"><StepTitle step={`${s.status} ${s.assigned_to} ${run?.run.id} ${run?.run.status}`}>{title}</StepTitle><div className="mt-3 space-y-4">{body}</div></section>;
+  return <section aria-label="Next step" className="overflow-hidden rounded-lg bg-panel"><div className="on-act bg-act px-5 py-3 text-white"><StepTitle step={`${s.status} ${s.assigned_to} ${run?.run.id} ${run?.run.status}`}>{title}</StepTitle></div><div className="space-y-4 p-5">{body}</div></section>;
 }
 
 function content({ view, user, people }: Props): { title: string; body: ReactNode } {
@@ -37,7 +37,7 @@ function content({ view, user, people }: Props): { title: string; body: ReactNod
     const email = <EmailBroker key={run.run.id} id={s.id} to={`${s.contact}, ${s.email}`} subject={reply} message={ask ? r.message ?? "" : ""} main={ask} />;
     return ask
       ? { title: "Check the facts, then email the broker", body: <>{note}<p>The agents drafted this email. Change anything you need to.</p>{email}<div className="border-t border-line pt-4"><p className="mb-2">If an underwriter can decide without the broker’s answer:</p>{send}</div></> }
-      : { title: "Check the facts, then send it to an underwriter", body: <>{note}<p>Compare the facts below with the original documents and correct anything that is wrong.</p>{send}<details><summary className="min-h-8 font-semibold text-act">Email the broker instead</summary><div className="mt-3">{email}</div></details></> };
+      : { title: "Check the facts, then send it to an underwriter", body: <>{note}<p>Compare the facts below with the original documents and correct anything that is wrong.</p>{send}<details><summary className="w-fit rounded py-0.5 font-bold text-act hover:underline">Email the broker instead</summary><div className="mt-3">{email}</div></details></> };
   }
 
   if (s.status === "broker") {
@@ -62,14 +62,14 @@ function content({ view, user, people }: Props): { title: string; body: ReactNod
       {history}
       <DecisionForm key={run.run.id} id={s.id} runId={run.run.id} choices={choices} recommended={r.action} recommendedName={ACTIONS[r.action].toLowerCase()} to={`${s.contact}, ${s.email}`} subject={reply} message={r.action === "decline" ? r.message : null}
         people={above.map((p) => ({ id: p.id, name: p.name, label: `${p.name}, ${p.title}, up to ${shortMoney(p.authority)}` }))} />
-      <details className="border-t border-line pt-3"><summary className="min-h-8 font-semibold text-act">Send back to the assistants</summary><SendBack id={s.id} /></details>
+      <details className="border-t border-line pt-3"><summary className="w-fit rounded py-0.5 font-bold text-act hover:underline">Send back to the assistants</summary><SendBack id={s.id} /></details>
     </>,
   };
 }
 
 const Decisions = ({ list }: { list: Decision[] }) => list.length > 0 && (
   <ol className="space-y-4">{list.map((d) => (
-    <li key={d.id} className="border-l-4 border-line pl-3">
+    <li key={d.id}>
       <p><b>{d.user_name}</b> {DONE[d.action]}{d.referred_name && <> to <b>{d.referred_name}</b></>}, {dateTime(d.at)}</p>
       <dl className="mt-1 grid gap-x-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
         <dt className="text-soft">Reason</dt><dd className="break-words">{d.reason}</dd>

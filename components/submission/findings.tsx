@@ -1,4 +1,6 @@
 import { ActionTag, Notice, Panel, ResultTag } from "@/components/ui";
+import { AreaMark } from "@/components/placard";
+import { areaOf } from "@/lib/areas";
 import type { Fact } from "@/lib/facts";
 import { label } from "@/lib/format";
 import type { SubmissionView } from "@/lib/submissions";
@@ -33,7 +35,7 @@ export function RecommendationPanel({ id, run, canRecheck }: { id: string; run: 
     <Panel title="Recommendation" aside={<span className="text-sm text-soft">Prepared by agents. This is advice. A person decides.</span>}>
       <div className="space-y-4">
         {run.outdated && <Notice tone="ask" title="Facts changed after this was prepared"><p>The recommendation and checks below use the old values.</p>{canRecheck && <div className="mt-2"><StartAgents id={id} kind="recheck" look="plain">Run the checks again</StartAgents></div>}</Notice>}
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-1"><ActionTag action={r.action} /><p className="min-w-60 flex-1 text-base font-semibold">{r.headline}</p></div>
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-1"><ActionTag action={r.action} /><p className="min-w-60 flex-1 text-lg leading-snug font-bold">{r.headline}</p></div>
         {sides.map(([title, side]) => {
           const reasons = r.reasons.filter((x) => x.side === side);
           return reasons.length > 0 && <div key={side}><h3 className="font-bold">{title}</h3><ul className="mt-1 space-y-2">{reasons.map((x, i) => <li key={i}>{x.text}<Refs ids={x.refs} run={run} /></li>)}</ul></div>;
@@ -64,14 +66,14 @@ export function ChecksPanel({ run }: { run: RunView }) {
   const passed = run.checks.filter((c) => c.result === "pass"), rest = run.checks.filter((c) => c.result !== "pass");
   const list = (checks: RunView["checks"]) => <ul className="divide-y divide-line">{checks.map((c) => (
     <li key={c.rule_id} id={`check-${c.rule_id}`} tabIndex={-1} className="py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-act">
-      <div className="flex flex-wrap items-center gap-2"><ResultTag result={c.result} /><h3 className="font-bold">{c.title}</h3><span className="text-sm text-soft">{c.rule_id}, {c.method === "calculated" ? "calculated" : "judged by the Checker"}</span></div>
+      <div className="flex flex-wrap items-center gap-2"><ResultTag result={c.result} />{areaOf(c.rule_id) && <AreaMark area={areaOf(c.rule_id)!.key} />}<h3 className="font-bold">{c.title}</h3><span className="text-sm text-soft">{c.rule_id}, {c.method === "calculated" ? "calculated" : "judged by the Checker"}</span></div>
       <p className="mt-1">{c.explanation}</p><Refs ids={c.refs} run={run} />
     </li>
   ))}</ul>;
   return (
     <Panel title="Guide checks" aside={<span className="text-sm text-soft">Guide {run.run.guide_version}</span>}>
       {rest.length > 0 && list(rest)}
-      {passed.length > 0 && <details className={rest.length ? "mt-3 border-t border-line pt-3" : ""}><summary className="min-h-8 font-semibold text-act">{passed.length} check{passed.length === 1 ? "" : "s"} passed</summary><div className="mt-3">{list(passed)}</div></details>}
+      {passed.length > 0 && <details className={rest.length ? "mt-3 border-t border-line pt-3" : ""}><summary className="w-fit rounded py-0.5 font-bold text-act hover:underline">{passed.length} check{passed.length === 1 ? "" : "s"} passed</summary><div className="mt-3">{list(passed)}</div></details>}
     </Panel>
   );
 }

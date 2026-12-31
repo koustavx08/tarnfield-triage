@@ -1,6 +1,8 @@
 import { Shell } from "@/components/shell";
 import { Table } from "@/components/records/table";
+import { AreaMark } from "@/components/placard";
 import { PageHead, Panel, ResultTag, Tag } from "@/components/ui";
+import { areaOf } from "@/lib/areas";
 import { money } from "@/lib/format";
 import { GUIDE_VERSION, LIMITS, PRINCIPLES, RULES } from "@/lib/guide";
 import { requireUser } from "@/lib/session";
@@ -36,14 +38,17 @@ export default async function Guide() {
     <Shell>
       <PageHead title="Appetite guide">Version {GUIDE_VERSION}. This is a stand-in guide written for this demonstration. It is not Tarnfield&rsquo;s own.</PageHead>
       <div className="space-y-5">
+        <div className="grid items-start gap-5 @5xl:grid-cols-2">
         <Panel title="What the results mean">
           <dl className="space-y-3">{RESULTS.map(([r, text]) => <div key={r} className="flex flex-wrap gap-x-3 gap-y-1"><dt className="w-20"><ResultTag result={r} /></dt><dd className="min-w-0 flex-1 basis-60">{text}</dd></div>)}</dl>
           <p className="mt-4 max-w-prose">The agents may recommend a quote only when every rule passes. Any underwriter may decline or, unless they are the Chief Underwriting Officer, refer to someone with more authority.</p>
         </Panel>
         <Panel title="Principles"><ul className="max-w-prose list-disc space-y-2 pl-5">{PRINCIPLES.map((p) => <li key={p}>{p}</li>)}</ul></Panel>
+        </div>
         <p className="max-w-prose">Of the {RULES.length} rules, {calculated} are calculated by code from the recorded facts, with no AI model involved. An agent judges the other {RULES.length - calculated} and has to explain each result.</p>
+        <div className="-mb-5 gap-5 @5xl:columns-2">
         {groups.map((g) => (
-          <Panel key={g.title} title={g.title}>
+          <Panel key={g.title} className="mb-5 break-inside-avoid" title={<span className="flex items-center gap-2.5"><AreaMark area={areaOf(g.rules[0].id)?.key ?? "information"} className="size-6" />{g.title}</span>}>
             <ul className="divide-y divide-line">
               {g.rules.map((r) => (
                 <li key={r.id} id={r.id} className="py-4 first:pt-0 last:pb-0">
@@ -54,7 +59,8 @@ export default async function Guide() {
             </ul>
           </Panel>
         ))}
-        <Panel title="Limits the code uses">
+        </div>
+        <Panel className="mt-5" title="Limits the code uses">
           <Table label="Limits used by the calculated rules" width="min-w-0" head={["What", "Limit"]}>{NUMBERS.map(([what, limit]) => <tr key={what}><th scope="row" className="font-semibold">{what}</th><td>{limit}</td></tr>)}</Table>
         </Panel>
         <Panel title="What the agents can and cannot do">

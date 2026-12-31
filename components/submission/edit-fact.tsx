@@ -10,7 +10,7 @@ export type Editable = { field: string; label: string; value: string };
 
 export function EditButton({ factId, name }: { factId: string; name: string }) {
   const { editing, edit } = useDesk();
-  return <button type="button" id={`edit-${factId}`} aria-expanded={editing === factId} onClick={() => edit(editing === factId ? null : factId)} className="min-h-8 font-semibold text-act hover:underline">Correct<span className="sr-only"> {name}</span></button>;
+  return <button type="button" id={`edit-${factId}`} aria-expanded={editing === factId} onClick={() => edit(editing === factId ? null : factId)} className="min-h-6 rounded font-bold text-act hover:underline">Correct<span className="sr-only"> {name}</span></button>;
 }
 
 /** Opens under the fact, so the original stays in view beside it. Give `columns` when it sits in a table. */

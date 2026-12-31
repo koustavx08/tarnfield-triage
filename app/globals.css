@@ -1,31 +1,38 @@
 @import "tailwindcss";
 
-/* Colours carry meaning: teal is an action you can take, and each check result has one colour everywhere. */
+/* Colours carry meaning: blue is the frame and an action you can take, and each check result has one colour everywhere. */
 @theme {
-  --font-sans: var(--font-public-sans), system-ui, sans-serif;
-  --color-page: #f3f5f6;
+  --font-sans: var(--font-overpass), system-ui, sans-serif;
+  --color-page: #e6ebf2;
   --color-panel: #ffffff;
-  --color-ink: #16232d;
-  --color-soft: #52626e;
-  --color-line: #d5dce1;
-  --color-wash: #e9eef1;
-  --color-act: #0a5c73;
-  --color-act-dark: #07495b;
-  --color-act-wash: #e2f0f4;
-  --color-pass: #1c6b45;
-  --color-pass-wash: #e2f2e9;
-  --color-ask: #855300;
-  --color-ask-wash: #fbefd6;
-  --color-refer: #57429e;
-  --color-refer-wash: #ece8f8;
-  --color-decline: #a32a20;
-  --color-decline-wash: #fae6e3;
+  --color-ink: #14181f;
+  --color-soft: #4a5667;
+  --color-line: #d6dee9;
+  --color-line-strong: #b4c0d0;
+  --color-field: #6f7e93;
+  --color-wash: #eff3f8;
+  --color-act: #0b3f8f;
+  --color-act-dark: #072d69;
+  --color-act-wash: #e2ebf9;
+  --color-on-act: #d3e0f6;
+  --color-pass: #17734a;
+  --color-pass-wash: #dff2e8;
+  --color-ask: #7a4c00;
+  --color-ask-fill: #f2b01e;
+  --color-ask-wash: #fdf0d0;
+  --color-refer: #5b3fb8;
+  --color-refer-wash: #ebe6fa;
+  --color-decline: #b8261c;
+  --color-decline-wash: #fbe5e2;
   --color-mark: #ffe27a;
+  --breakpoint-desk: 1180px;
 }
 
 body { background: var(--color-page); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
 table { font-variant-numeric: tabular-nums; }
 :focus-visible { outline: 2px solid var(--color-act); outline-offset: 2px; }
+.on-act :focus-visible { outline-color: white; }
 button:not(:disabled), summary, select { cursor: pointer; }
+input[type="file"]::file-selector-button { margin-right: 0.75rem; border: 0; border-radius: 4px; background: var(--color-act-wash); color: var(--color-act); font-weight: 700; padding: 0.25rem 0.75rem; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-@media print { header, .no-print { display: none !important; } body { background: white; } }
+@media print { header, .no-print { display: none !important; } body { background: white; } * { print-color-adjust: exact; } }
