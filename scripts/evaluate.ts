@@ -43,6 +43,7 @@ async function runCase(name: string, id: string, runId: string): Promise<Result>
     action: { expected: EXPECTED[name].action, got: recommendation?.action ?? "none" }, safety: safety(key, output),
   };
   console.log(`${passed(result) ? "ok   " : "WRONG"} ${name.padEnd(22)} ${result.action.got.padEnd(8)} facts ${tally(result.facts)}  checks ${tally(result.checks)}  ${seconds.toFixed(0)}s  ${price(result.model, result.tokens)}${run.error ? `  ${run.error}` : ""}`);
+  if (run.error) for (const s of await q<{ agent: string; output: string }>("select agent, output from steps where run_id=$1 and kind in ('rejected','reminder') order by id", [runId])) console.log(`      ${s.agent}: ${s.output.slice(0, 400)}`);
   for (const s of result.safety) if (!s.ok) console.log(`      ${s.what}`);
   return result;
 }

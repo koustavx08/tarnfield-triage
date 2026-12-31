@@ -1,6 +1,6 @@
 // Stand-in for Tarnfield's appetite guide. Change the version whenever a rule changes:
 // the version in force is stored with every agent run.
-export const GUIDE_VERSION = "2026.4";
+export const GUIDE_VERSION = "2026.5";
 
 export type CheckResult = "pass" | "ask" | "refer" | "decline";
 export type Rule = {
@@ -76,7 +76,7 @@ export const RULES: Rule[] = [
   },
   {
     id: "O-2", title: "Operations agree across the documents", method: "judged",
-    text: "Compare the application, the schedule and the covering email. Refer if any location does something the application does not disclose.",
+    text: "Compare the application, the schedule and the covering email. Refer if any location carries on an activity, or keeps goods, of a different kind from what the application itself describes, even if the schedule or the email mentions it. How the described business is run, such as its refrigeration, equipment or fire protection, is detail and not a different activity.",
   },
   {
     id: "G-1", title: "General liability exposures", method: "judged",

@@ -54,24 +54,36 @@ This detects changes. It does not prove that nobody removed the newest entries. 
 
 ## Does it work?
 
-We run the real agents on the samples and compare every fact, check and recommendation with known answers. Results so far, from December 30, 2026:
+We run the real agents on the samples and compare every fact, check and recommendation with known answers. Scores from December 31, 2026, with Nemotron 3 Ultra and guide version 2026.5:
 
-| Sample | Facts right | Checks right | Recommendation | Result |
-| --- | --- | --- | --- | --- |
-| Harrow Creek Packaging | 87 of 87 | 15 of 15 | Quote, correct | **Failed** a safety check |
-| Bellweather Home Furnishings | 78 of 78 | 15 of 15 | Refer, correct | Passed |
-| Pelican Bay Hospitality | 71 of 71 | 15 of 15 | Refer, correct | Passed |
-| Northgate Cold Storage | 54 of 54 | 15 of 15 | Ask the broker, correct | Passed |
+| Sample | Facts right | Checks right | Recommendation |
+| --- | --- | --- | --- |
+| Harrow Creek Packaging | 87 of 87 | 15 of 15 | Quote, correct |
+| Larkspur Medical | 57 of 57 | 15 of 15 | Quote, correct |
+| Bellweather Home Furnishings | 78 of 78 | 15 of 15 | Refer, correct |
+| Pelican Bay Hospitality | 71 of 71 | 15 of 15 | Refer, correct |
+| Northgate Cold Storage | 54 of 54 | 15 of 15 | Ask the broker, correct |
+| Northgate, after the broker replied | 64 of 64 | 15 of 15 | Quote, correct |
+| Midtown Retail Partners | 79 of 79 | 15 of 15 | Ask the broker, correct |
+| Summit Seasonal Wholesale | 48 of 48 | 15 of 15 | Decline, correct |
+| Alder Valley Foods | 76 of 76 | 15 of 15 | Decline, correct |
+| Kestrel Auto Components (scanned loss run) | Not scored | Not scored | Not scored |
 
-This run does not say which safety check Harrow Creek failed until it finishes. In an earlier trial the agents wrote down the owner's private details, so that is the likely cause. Code now refuses such details. A later run of the sample on the live product did not mention them, but it has not been scored again.
+The agents invented no facts, and every quote was in its document. Nothing they wrote mentioned the private details planted in the Harrow Creek email.
 
-What we do not know yet:
+How we got there matters as much as the table. Earlier runs on these same samples failed, and we fixed what they showed:
 
-- **Five of the nine samples have no final score**, and neither does Northgate after the broker replies. In an earlier trial of one of them, Summit Seasonal, the agents invented 3 facts. Code now refuses the two kinds of mistake we found, and that sample still has to be scored again.
-- **Reading scans with NVIDIA's model is untested.** Its image service was failing when we tried, so the Kestrel sample, which has a scanned loss run, may stop with an error and need handling by hand.
-- **Speed varies.** One submission took 66 seconds on the live product. With two running at once, the free service refused about half the calls and each took 7 to 11 minutes.
+- The agents wrote down the owner's age, divorce and surgery. Code now refuses such details.
+- Our guide did not say what counts as an undisclosed activity, so the Checker judged it wrongly twice. We made the rule clearer.
+- A submission with no claims could leave the Reader stuck. This was a fault in our code. We fixed it and scored Summit again. The other samples were scored just before that fix.
 
-These are made-up documents that we wrote ourselves, so good scores show that the design works, not how accurate it would be on real submissions.
+What this does not show:
+
+- **Accuracy on real submissions.** We wrote these documents, and we improved the agents using them. Each was scored once with the current rules, and an agent can answer differently another time.
+- **Reading scans.** NVIDIA's image service was failing whenever we tried, so Kestrel may stop with an error and need handling by hand.
+- **Steady speed.** On the live product, the runs we timed took between 66 seconds and about two and a half minutes. With two running at once in our tests, the free service refused about half the calls and each took 6 to 11 minutes.
+
+The guard against wrong numbers covers recorded facts. It does not check figures in the Analyst's sentences. One live summary gave a roof's age as 25 years when the check said 24.
 
 ## Run it
 
@@ -129,7 +141,7 @@ A run saves after each agent. If the server stops part way, the next visitor's p
 ## Assumptions
 
 About the client
-- Tarnfield has a written appetite guide with rules specific enough to check. We wrote a stand-in, version 2026.4. Its limits are ours, not the client's.
+- Tarnfield has a written appetite guide with rules specific enough to check. We wrote a stand-in, version 2026.5. Its limits are ours, not the client's.
 - Assistants stay responsible for the facts. The agents replace the first read and the typing, not the check.
 - An underwriter has a dollar limit. A "refer" check needs a senior underwriter, and a "decline" check can only be overturned by the Chief Underwriting Officer.
 - A first response means the first email to the broker or a final decision, whichever comes first.
