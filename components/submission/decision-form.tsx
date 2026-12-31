@@ -30,8 +30,8 @@ export function DecisionForm({ id, runId, choices, recommended, recommendedName,
         <div className="grid gap-2 sm:grid-cols-3">
           {choices.map((c) => (
             <div key={c.action}>
-              <label className={`flex h-full items-start gap-2 rounded-md border p-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-act ${c.blocked ? "border-line bg-wash" : "cursor-pointer border-[#8a99a4] hover:bg-wash has-checked:border-act has-checked:bg-act-wash"}`}>
-                <input type="radio" name="action" required disabled={!!c.blocked} checked={action === c.action} onChange={() => setAction(c.action)} aria-describedby={`about-${c.action}`} className="mt-1 size-4 shrink-0 accent-act" />
+              <label className={`flex h-full items-start gap-2 rounded-md border p-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-act ${c.blocked ? "border-line bg-wash" : "cursor-pointer border-field transition-colors hover:border-act has-checked:border-act has-checked:bg-act-wash"}`}>
+                <input type="radio" name="action" required disabled={!!c.blocked} checked={action === c.action} onChange={() => setAction(c.action)} aria-describedby={`about-${c.action}`} className="mt-0.5 size-4 shrink-0 accent-act" />
                 <span><span className="block font-bold">{c.name}</span><span id={`about-${c.action}`} className="block text-sm text-soft">{c.blocked ? `Not available. ${c.blocked}` : c.about}</span></span>
               </label>
             </div>
@@ -47,7 +47,7 @@ export function DecisionForm({ id, runId, choices, recommended, recommendedName,
       {action && action !== recommended && <Field label="Why do you disagree with the recommendation?" hint={`The agents recommended: ${recommendedName}.`}><textarea name="difference" required minLength={10} rows={2} className={inputClass} /></Field>}
       {action === "decline" && (
         <div className="space-y-3">
-          <label className="flex items-start gap-2"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} className="mt-1 size-4 shrink-0 accent-act" />Email the broker about this decision</label>
+          <label className="flex items-start gap-2"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-act" />Email the broker about this decision</label>
           {email && <>
             <p>To <b className="break-words">{to}</b></p>
             <Field label="Subject"><input name="subject" required defaultValue={subject} className={inputClass} /></Field>

@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Sign } from "@/components/placard";
 import { Notice } from "@/components/ui";
 
 type Step = { id: number; agent: string; kind: string; summary: string };
@@ -10,6 +11,12 @@ const AGENTS = [
   { name: "Checker", stage: "check", job: "Checks the facts against the appetite guide" },
   { name: "Analyst", stage: "recommend", job: "Prepares the recommendation" },
 ];
+
+const StepMark = ({ state }: { state: string }) => (
+  <span aria-hidden className={`mt-px inline-flex size-6 items-center justify-center rounded-full ${state === "Done" ? "bg-act text-white" : state === "Working" ? "border-2 border-act" : "border-2 border-line-strong"}`}>
+    {state === "Done" ? <Sign result="pass" /> : state === "Working" && <span className="size-2.5 animate-pulse rounded-full bg-act" />}
+  </span>
+);
 
 /** Follows a run until it ends, then loads the results. */
 export function Progress({ id, recheck }: { id: string; recheck: boolean }) {
@@ -56,11 +63,11 @@ export function Progress({ id, recheck }: { id: string; recheck: boolean }) {
           const mine = steps.filter((s) => s.agent === a.name), skipped = recheck && i === 0;
           const state = skipped ? "Not needed" : i < now || status?.run?.status === "done" ? "Done" : i === now ? "Working" : "Waiting";
           return (
-            <li key={a.name} className="border-l-4 border-line pl-3 data-[on=true]:border-act" data-on={state === "Working"}>
+            <li key={a.name} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3"><StepMark state={state} /><div>
               <p><b>{a.name}</b> <span className={state === "Working" ? "font-semibold text-act" : "text-soft"}>{state}</span></p>
               <p className="text-sm text-soft">{skipped ? "Your corrected facts are used" : a.job}</p>
               {mine.length > 0 && <ul className="mt-1 text-sm">{mine.slice(state === "Working" ? -6 : -1).map((s) => <li key={s.id}>{s.summary}</li>)}</ul>}
-            </li>
+            </div></li>
           );
         })}
       </ol>

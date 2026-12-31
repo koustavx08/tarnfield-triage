@@ -15,7 +15,7 @@ export function StepTitle({ step, children }: { step: string; children: ReactNod
     if (last.current !== step && document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
     last.current = step;
   }, [step]);
-  return <h2 ref={ref} tabIndex={-1} className="text-lg font-bold">{children}</h2>;
+  return <h2 ref={ref} tabIndex={-1} className="text-xl leading-snug font-extrabold">{children}</h2>;
 }
 
 export function StartAgents({ id, kind, look = "main", children }: { id: string; kind: "full" | "recheck"; look?: "main" | "plain"; children: ReactNode }) {
@@ -41,7 +41,7 @@ export function SendToUnderwriter({ id, scanned, main }: { id: string; scanned: 
   const { pending, error, run } = useWork();
   return (
     <form className="space-y-3" onSubmit={on((f) => run(() => passToUnderwriter(id, f.has("compared"))))}>
-      {scanned > 0 && <label className="flex items-start gap-2"><input type="checkbox" name="compared" required className="mt-1 size-4 shrink-0 accent-act" />I compared the {scanned} fact{scanned === 1 ? "" : "s"} read from a scan with the original.</label>}
+      {scanned > 0 && <label className="flex items-start gap-2"><input type="checkbox" name="compared" required className="mt-0.5 size-4 shrink-0 accent-act" />I compared the {scanned} fact{scanned === 1 ? "" : "s"} read from a scan with the original.</label>}
       <Problem>{error}</Problem>
       <Button type="submit" look={main ? "main" : "plain"} disabled={pending}>{pending ? "Sending…" : "Send to underwriter"}</Button>
     </form>

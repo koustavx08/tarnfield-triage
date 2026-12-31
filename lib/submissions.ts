@@ -3,6 +3,7 @@ import { type Db, json, one, q, tx } from "./db";
 import { type Doc, readPages, sha256 } from "./documents";
 import { type Fact, insuredValue, parseValue } from "./facts";
 import { loadRun, type Run, startRun } from "./agents/pipeline";
+import { type AreaResults, areaResults } from "./areas";
 import { append } from "./record";
 import { date, label, money, show } from "./format";
 
@@ -196,19 +197,21 @@ export async function getSubmission(id: string) {
 }
 export type SubmissionView = NonNullable<Awaited<ReturnType<typeof getSubmission>>>;
 
-export type QueueItem = Submission & { action: Action | null; headline: string | null; run_status: Run["status"] | null; run_stage: Run["stage"] | null; stalled: boolean; assigned_name: string | null; tiv: number; effective_date: string | null; decided_by: string | null; decided_action: string | null; differed: boolean };
+export type QueueItem = Submission & { action: Action | null; headline: string | null; run_status: Run["status"] | null; run_stage: Run["stage"] | null; stalled: boolean; assigned_name: string | null; tiv: number; effective_date: string | null; decided_by: string | null; decided_action: string | null; differed: boolean; areas: AreaResults | null };
 /** Every submission with what a list needs, oldest first. */
 export async function listSubmissions(): Promise<QueueItem[]> {
-  const [rows, facts] = await Promise.all([
+  const [rows, facts, checks] = await Promise.all([
     q<QueueItem>(`select s.*, r.status run_status, r.stage run_stage, (r.status='running' and coalesce(r.lease_until, r.started_at + interval '20 seconds') < now()) stalled,
       rec.action, rec.headline, u.name assigned_name, d.user_name decided_by, d.action decided_action, coalesce(d.difference is not null,false) differed
       from submissions s left join runs r on r.id=s.current_run left join recommendations rec on rec.run_id=s.current_run left join users u on u.id=s.assigned_to
       left join lateral (select d.*, u.name user_name from decisions d join users u on u.id=d.user_id where d.submission_id=s.id order by d.id desc limit 1) d on true order by s.received_at`),
     q<Fact & { submission_id: string }>("select f.*, s.id submission_id from submissions s join runs r on r.id=s.current_run join facts f on f.run_id=r.facts_run where f.kind='location' or f.key in ('stated_tiv','effective_date')"),
+    q<Pick<Check, "rule_id" | "result"> & { submission_id: string }>("select c.rule_id, c.result, s.id submission_id from submissions s join checks c on c.run_id=s.current_run"),
   ]);
   return rows.map((s) => {
     const mine = facts.filter((f) => f.submission_id === s.id);
-    return { ...s, stalled: !!s.stalled, tiv: insuredValue(mine), effective_date: (mine.find((f) => f.key === "effective_date")?.data.value as string) ?? null };
+    return { ...s, stalled: !!s.stalled, tiv: insuredValue(mine), effective_date: (mine.find((f) => f.key === "effective_date")?.data.value as string) ?? null,
+      areas: s.action ? areaResults(checks.filter((c) => c.submission_id === s.id)) : null }; // while the agents work, the checks are incomplete
   });
 }
 /** Whose turn it is, for the work queue. */
