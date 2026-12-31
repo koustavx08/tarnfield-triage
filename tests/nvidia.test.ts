@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import { readdirSync, readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { type Doc, pageImage, readPages } from "@/lib/documents";
 import OpenAI from "openai";
-import { nvidia, whenFree } from "@/lib/agents/nvidia";
+import { nvidia, scansOnOpenRouter, whenFree } from "@/lib/agents/nvidia";
 
 /** A stand-in for NVIDIA's service that streams back the given pieces and keeps what it was sent. */
 async function serve(chunks: object[]) {
@@ -17,7 +17,7 @@ async function serve(chunks: object[]) {
     res.end("data: [DONE]\n\n");
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  return { seen, client: nvidia("test", `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`), close: () => server.close() };
+  return { seen, client: nvidia("test", `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`), url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, close: () => server.close() };
 }
 const piece = (delta: object, finish_reason: string | null = null) => ({ choices: [{ index: 0, delta, finish_reason }] });
 const call = (args: string) => ({ role: "assistant", tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "save", arguments: args } }] });
@@ -78,4 +78,15 @@ test("calls never overlap, and one that fails does not hold up the next", async 
   const results = await Promise.allSettled([call(false), call(true), call(false)]);
   expect(most).toBe(1);
   expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
+});
+
+test.each([["particle-ai/particle-1:free", "allow"], ["anthropic/claude-haiku-5.5", "deny"]])("only submissions with scans go to OpenRouter, and a paid model may not keep them: %s", async (scan, data_collection) => {
+  vi.stubEnv("SCAN_MODEL", scan);
+  const main = await serve([piece({ role: "assistant", content: "main" }), piece({}, "stop")]), router = await serve([piece({ role: "assistant", content: "router" }), piece({}, "stop")]);
+  const client = scansOnOpenRouter(main.client, "test", router.url), messages = [{ role: "user" as const, content: "Go" }];
+  expect((await client.send({ ...ask, model: client.scanModel!, messages })).content).toMatchObject([{ text: "router" }]);
+  expect((await client.send({ ...ask, model: "nvidia/other", messages })).content).toMatchObject([{ text: "main" }]);
+  main.close(); router.close(); vi.unstubAllEnvs();
+  expect(router.seen).toMatchObject([{ model: scan, provider: { data_collection } }]);
+  expect(main.seen).toMatchObject([{ model: "nvidia/other" }]);
 });

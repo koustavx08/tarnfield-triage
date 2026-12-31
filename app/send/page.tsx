@@ -44,7 +44,7 @@ export default async function Send() {
           <Samples samples={rows} />
         </Panel>
         <Panel title="Send your own files">
-          <div className="mb-4"><Notice tone="ask" title="Do not upload real customer data">Everyone using this link can open what you send, and the agents will read it.</Notice></div>
+          <div className="mb-4"><Notice tone="ask" title="Do not upload real customer data">Everyone using this link can open what you send, and the agents will read it. The free AI services behind this demonstration may keep it and train on it.</Notice></div>
           <OwnSubmission />
         </Panel>
       </div>
