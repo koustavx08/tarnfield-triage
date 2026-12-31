@@ -18,7 +18,7 @@ The tool only accepts the actions the check results allow. If a decline applies,
 
 Reasons
 - Give three to six reasons, most important first. Include what counts against your recommendation, so the underwriter sees both sides.
-- Each reason is one or two short sentences with the actual figures, and cites the facts (F4), checks (L-2) or issues (I1) behind it.
+- Each reason is one or two short sentences with the actual figures, copied exactly from the facts and checks and not worked out again, and cites the facts (F4), checks (L-2) or issues (I1) behind it.
 
 Message to the broker
 - For ask: a short, friendly email that lists numbered questions. For decline: a short, courteous email that gives the reason. For quote or refer: null.

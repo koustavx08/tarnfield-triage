@@ -147,6 +147,22 @@ describe("what the Reader may record", () => {
     expect(r.run).toMatchObject({ status: "done", usage: { read: { calls: 3 } } });
     expect(r.facts.filter((f) => f.kind === "location")).toHaveLength(3);
   });
+  test("a blank entry for a clean loss run does not hold up the Reader", async () => {
+    const r = await run("harrow-creek", async (id) => {
+      const x = await reader(id), blank = { ...x.claims[0], date: null, incurred: 0, paid: 0, reserve: 0, cause: "No losses" };
+      return { Reader: [[x.fields, ["record_locations", { locations: x.locations }], ["record_loss_history", { reports: x.reports, claims: [...x.claims, blank] }]], done] };
+    });
+    expect(r.run).toMatchObject({ status: "done", error: null });
+    expect(r.facts.filter((f) => f.kind === "claim")).toHaveLength(harrow.loss!.claims.length);
+  });
+  test("a refused claim can be withdrawn, but a person is told", async () => {
+    const r = await run("harrow-creek", async (id) => {
+      const x = await reader(id), invented = { ...x.claims[0], date: "2025-01-01", incurred: 999999 };
+      return { Reader: [[...x.all.slice(0, 2), ["withdraw_refused_losses", { reason: "Too early." }], ["record_loss_history", { reports: x.reports, claims: [...x.claims, invented] }]], done, [["withdraw_refused_losses", { reason: "It is not in the loss run." }]], done] };
+    });
+    expect(r.run).toMatchObject({ status: "done", error: null });
+    expect(r.issues.map((i) => i.detail)).toEqual([expect.stringMatching(/left out 1 loss entry.*not in the loss run/)]);
+  });
   test("a location or claim that was refused cannot be quietly dropped", async () => {
     const r = await run("harrow-creek", async (id) => {
       const x = await reader(id);

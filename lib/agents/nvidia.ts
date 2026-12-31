@@ -26,13 +26,14 @@ let line: Promise<unknown> = Promise.resolve();
 
 /**
  * The free service answers one call at a time and refuses a second one that overlaps it. So every agent in this process queues here.
- * Another server may still be using it, so a refusal means waiting and trying again. Any other fault gets one more try.
+ * Another server may still be using it, so a refusal means waiting and trying again. A dropped connection gets five more tries, and any other fault one.
  */
 export function whenFree<T>(call: () => Promise<T>, pause = 6000): Promise<T> {
   const mine = line.then(async () => {
     for (let busy = 0, faults = 0; ;) {
       try { return await call(); } catch (e) {
-        if (e instanceof OpenAI.RateLimitError ? ++busy > 15 : ++faults > 1 || !(e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionError)) throw e;
+        const dropped = e instanceof OpenAI.APIConnectionError && !(e instanceof OpenAI.APIConnectionTimeoutError);
+        if (e instanceof OpenAI.RateLimitError ? ++busy > 15 : dropped ? ++faults > 5 : ++faults > 1 || !(e instanceof OpenAI.InternalServerError || e instanceof OpenAI.APIConnectionError)) throw e;
         await wait(pause * (1 + Math.random()));
       }
     }

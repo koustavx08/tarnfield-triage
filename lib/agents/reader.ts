@@ -114,10 +114,22 @@ export async function read(ctx: Context) {
         }
         for (const { document, location, quote, ...data } of claims) {
           const twin = facts.some((x) => x.kind === "claim" && x.data.date === data.date && x.data.incurred === data.incurred && x.data.cause === data.cause);
-          tried.push({ name: `Claim ${data.date ?? ""} ${data.cause ?? ""}`, result: twin ? DUPLICATE : data.date == null && data.incurred == null ? EMPTY : await save("claim", null, data, { document, location, quote }) });
+          tried.push({ name: `Claim ${data.date ?? ""} ${data.cause ?? ""}`, result: twin ? DUPLICATE : data.date == null && !data.incurred ? EMPTY : await save("claim", null, data, { document, location, quote }) });
         }
         lossesLeft = outstanding(lossesLeft, tried);
         return report("loss runs and claims", tried);
+      },
+    }),
+    tool({
+      name: "withdraw_refused_losses", description: "Only for loss runs or claims that were refused because the documents do not contain them, such as an entry you made for a year with no claims. Never use it for something the documents do list: correct that and send it again.",
+      schema: z.object({ reason: z.string().min(1).max(300) }),
+      run: async ({ reason }) => {
+        if (!lossesLeft) return { output: "Nothing is waiting to be sent again.", summary: "Tried to withdraw a loss entry when none was refused", error: true };
+        if (!facts.some((f) => f.kind === "losses")) return { output: "No loss run is recorded yet. Correct the loss run and send it again.", summary: "Tried to withdraw the only loss run and was refused", error: true };
+        const n = lossesLeft;
+        await q("insert into issues (run_id,id,kind,title,detail,refs) values ($1,$2,'concern',$3,$4,$5)", [ctx.runId, `I${++issues}`, "Check the claims against the loss run", `The Reader left out ${n} loss ${n === 1 ? "entry" : "entries"} that did not match the documents. Its reason: ${reason}`, json(facts.filter((f) => f.kind === "losses").map((f) => f.id))]);
+        lossesLeft = 0;
+        return { output: "Withdrawn. A person will be asked to check.", summary: `Left out ${n} loss ${n === 1 ? "entry" : "entries"} that did not match the documents` };
       },
     }),
     tool({

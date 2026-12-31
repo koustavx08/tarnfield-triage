@@ -68,6 +68,10 @@ test("waits when the service is busy, and gives other faults one more try", asyn
     expect(n).toBe(tries);
   }
 });
+test("rides out a short loss of connection", async () => {
+  let n = 0;
+  expect(await whenFree(async () => { if (++n < 5) throw new OpenAI.APIConnectionError({ message: "no" }); return "done"; }, 1)).toBe("done");
+});
 test("calls never overlap, and one that fails does not hold up the next", async () => {
   let running = 0, most = 0;
   const call = (fails: boolean) => whenFree(async () => { most = Math.max(most, ++running); await new Promise((r) => setTimeout(r, 10)); running--; if (fails) throw new Error("no"); return "done"; }, 1);
