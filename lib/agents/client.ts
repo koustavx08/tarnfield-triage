@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getVercelOidcToken } from "@vercel/oidc";
-import { nvidia } from "./nvidia";
+import { nvidia, scansOnOpenRouter } from "./nvidia";
 
 export type Request = { model: string; max_tokens: number; system: string; messages: Anthropic.MessageParam[]; tools: Anthropic.Tool[]; effort: "low" | "medium" | "high" };
 export type Reply = { content: Anthropic.ContentBlock[]; stop_reason: string | null; usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number | null; cache_creation_input_tokens: number | null } };
@@ -17,10 +17,11 @@ const claude = (api: Anthropic): Client => ({
   send: ({ effort, ...r }) => api.messages.stream({ ...r, cache_control: { type: "ephemeral" }, output_config: { effort } }).finalMessage(),
 });
 
-/** Uses NVIDIA's hosted models if there is a key for them, then Claude with an Anthropic key, then Claude through Vercel AI Gateway. */
+/** Uses NVIDIA's hosted models if there is a key for them, then Claude with an Anthropic key, then Claude through Vercel AI Gateway. With NVIDIA, an OpenRouter key adds a model for scans. */
 export async function connect(): Promise<{ client: Client; model: string }> {
-  const { AGENT_MODEL, NVIDIA_API_KEY, ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY } = process.env;
-  if (NVIDIA_API_KEY) return { client: nvidia(NVIDIA_API_KEY), model: AGENT_MODEL ?? "nvidia/nemotron-3-ultra-550b-a55b" };
+  const { AGENT_MODEL, NVIDIA_API_KEY, OPENROUTER_API_KEY, ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY } = process.env;
+  const main = NVIDIA_API_KEY && nvidia(NVIDIA_API_KEY);
+  if (main) return { client: OPENROUTER_API_KEY ? scansOnOpenRouter(main, OPENROUTER_API_KEY) : main, model: AGENT_MODEL ?? "nvidia/nemotron-3-ultra-550b-a55b" };
   const model = AGENT_MODEL ?? "claude-opus-5-6";
   if (ANTHROPIC_API_KEY) return { client: claude(new Anthropic({ apiKey: ANTHROPIC_API_KEY, maxRetries: 3 })), model };
   const token = AI_GATEWAY_API_KEY ?? (await getVercelOidcToken());

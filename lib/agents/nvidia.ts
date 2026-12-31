@@ -4,21 +4,30 @@ import type { Client, Reply, Request } from "./client";
 
 type Message = OpenAI.ChatCompletionMessageParam;
 export const NVIDIA_URL = "https://integrate.api.nvidia.com/v1";
+export const OPENROUTER_URL = "https://openrouter.ai/api/v1";
 
-/** NVIDIA's hosted models speak the OpenAI chat format. This translates our requests to it and the answers back. */
+/** Both services speak the OpenAI chat format. This translates our requests to it and the answers back. */
+async function chat(api: OpenAI, r: Request, extra: object = {}): Promise<Reply> {
+  return fromChat(await api.chat.completions.stream({
+    model: r.model, max_tokens: r.max_tokens, stream_options: { include_usage: true }, ...extra,
+    messages: [{ role: "system", content: r.system }, ...r.messages.flatMap(toChat)],
+    tools: r.tools.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: t.input_schema as Record<string, unknown> } })),
+  }).finalChatCompletion());
+}
+
 export function nvidia(apiKey: string, baseURL = NVIDIA_URL): Client {
   const api = new OpenAI({ apiKey, baseURL, maxRetries: 0, timeout: 120_000 });
-  return {
-    readsPdf: false, scanModel: process.env.SCAN_MODEL ?? "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    async send(r) {
-      const done = await whenFree(() => api.chat.completions.stream({
-        model: r.model, max_tokens: r.max_tokens, stream_options: { include_usage: true },
-        messages: [{ role: "system", content: r.system }, ...r.messages.flatMap(toChat)],
-        tools: r.tools.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: t.input_schema as Record<string, unknown> } })),
-      }).finalChatCompletion());
-      return fromChat(done);
-    },
-  };
+  return { readsPdf: false, scanModel: process.env.SCAN_MODEL ?? "nvidia/nemotron-3.5-super-vl-120b-a12b", send: (r) => whenFree(() => chat(api, r)) };
+}
+
+/** Sends submissions with scanned pages to a model on OpenRouter, and everything else to the main service. */
+export function scansOnOpenRouter(main: Client, apiKey: string, baseURL = OPENROUTER_URL): Client {
+  const api = new OpenAI({ apiKey, baseURL, maxRetries: 3, timeout: 120_000 });
+  const scanModel = process.env.SCAN_MODEL ?? "particle-ai/particle-1:free";
+  // Free models may keep what they are sent and train on it, which is only acceptable for made-up samples.
+  // Any paid model is limited to companies that do not.
+  const data_collection = scanModel.endsWith(":free") ? "allow" : "deny";
+  return { ...main, scanModel, send: (r) => (r.model === scanModel ? chat(api, r, { provider: { data_collection } }) : main.send(r)) };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

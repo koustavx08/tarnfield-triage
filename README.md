@@ -67,7 +67,7 @@ We run the real agents on the samples and compare every fact, check and recommen
 | Midtown Retail Partners | 79 of 79 | 15 of 15 | Ask the broker, correct |
 | Summit Seasonal Wholesale | 48 of 48 | 15 of 15 | Decline, correct |
 | Alder Valley Foods | 76 of 76 | 15 of 15 | Decline, correct |
-| Kestrel Auto Components (scanned loss run) | Not scored | Not scored | Not scored |
+| Kestrel Auto Components (scanned loss run, read by Particle 1) | 71 of 71 | 15 of 15 | Refer, correct |
 
 The agents invented no facts, and every quote was in its document. Nothing they wrote mentioned the private details planted in the Harrow Creek email.
 
@@ -79,8 +79,8 @@ How we got there matters as much as the table. Earlier runs on these same sample
 
 What this does not show:
 
-- **Accuracy on real submissions.** We wrote these documents, and we improved the agents using them. Each was scored once with the current rules, and an agent can answer differently another time.
-- **Reading scans.** NVIDIA's image service was failing whenever we tried, so Kestrel may stop with an error and need handling by hand.
+- **Accuracy on real submissions.** We wrote these documents, and we improved the agents using them. Each was scored once with the current rules (Kestrel twice), and an agent can answer differently another time.
+- **Reading scans.** Kestrel is our only scanned sample, with one clean, typed page. A poor or handwritten scan may read worse, which is why a person must confirm every fact taken from a scan.
 - **Steady speed.** On the live product, the runs we timed took between 66 seconds and about two and a half minutes. With two running at once in our tests, the free service refused about half the calls and each took 6 to 11 minutes.
 
 The guard against wrong numbers covers recorded facts. It does not check figures in the Analyst's sentences. One live summary gave a roof's age as 25 years when the check said 24.
@@ -98,6 +98,7 @@ The agents need a model. Put a key in `.env.local`:
 
 ```bash
 NVIDIA_API_KEY=...      # what the live product uses
+OPENROUTER_API_KEY=...  # reads scans, alongside the NVIDIA key
 ANTHROPIC_API_KEY=...   # used if there is no NVIDIA key
 ```
 
@@ -114,16 +115,19 @@ ANTHROPIC_API_KEY=...   # used if there is no NVIDIA key
 | `TARNFIELD_DATABASE_URL` | Hosted Postgres |
 | `SESSION_SECRET` | Signs the sign-in cookie. Required in production |
 | `NVIDIA_API_KEY` | Runs the agents on NVIDIA's hosted models |
+| `OPENROUTER_API_KEY` | With an NVIDIA key, reads submissions that contain scanned pages |
 | `ANTHROPIC_API_KEY` | Runs the agents on Claude when there is no NVIDIA key. With neither key, they use Claude through Vercel AI Gateway |
 | `AGENT_MODEL` | Default `nvidia/nemotron-3-ultra-550b-a55b`, or `claude-opus-5-6` without an NVIDIA key |
-| `SCAN_MODEL` | NVIDIA only. Reads files that contain scanned pages. Default `nvidia/nemotron-3.5-super-vl-120b-a12b` |
+| `SCAN_MODEL` | Reads submissions that contain scanned pages. Default `particle-ai/particle-1:free` on OpenRouter, or `nvidia/nemotron-3.5-super-vl-120b-a12b` without an OpenRouter key |
 | `DAILY_RUN_LIMIT` | Default 40. Protects the allowance, because the link is public |
 
 ## How it is built
 
-Next.js and Postgres (Neon) on Vercel. The agents run on NVIDIA's hosted Nemotron 3 Ultra. It cannot see pictures, so a file with scanned pages is read by Nemotron 3.5 Super VL. The record names the models used.
+Next.js and Postgres (Neon) on Vercel. The agents run on NVIDIA's hosted Nemotron 3 Ultra. It cannot see pictures, so a submission with scanned pages is read by Particle 1, a free model on OpenRouter. We first used NVIDIA's own vision model, but its image service failed on every try. The record names the models used.
 
-The agents do not depend on one supplier. [lib/agents/client.ts](lib/agents/client.ts) describes what they need from a model, and NVIDIA and Claude each supply it.
+Particle's free service may keep what it is sent and train on it. That is acceptable only because every sample is made up. If `SCAN_MODEL` is a paid model, the code allows only companies that do not collect the data.
+
+The agents do not depend on one supplier. [lib/agents/client.ts](lib/agents/client.ts) describes what they need from a model, and NVIDIA, OpenRouter and Claude each supply it.
 
 ```
 app/           pages, server actions, API routes
@@ -165,5 +169,5 @@ About the demonstration
 2. Score the agents on a few hundred past Tarnfield submissions. Nine made-up ones show that the design works, not how accurate it would be on yours.
 3. Run beside the current process for a few weeks and compare decisions before relying on it.
 4. Have Compliance review the design against the state rules on insurers' use of AI, and agree how long records and files are kept. The model supplier's terms for storing client data need approval too.
-5. Move to a paid model service. The demonstration uses NVIDIA's free trial, which limits calls per minute and makes no promise to be available. 1,200 submissions a month needs more than that.
+5. Move to paid model services that do not train on client files. The demonstration uses free ones, which limit calls and make no promise to be available. 1,200 submissions a month needs more than that.
 6. Copy the latest record hash daily to separate storage.

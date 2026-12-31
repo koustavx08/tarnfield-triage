@@ -61,7 +61,7 @@ async function runSample(key: string, maya: Person): Promise<Result[]> {
 
 const tally = (s: Score) => `${s.correct}/${s.correct + s.misses.length}`;
 const how = (s: Score, o: Miss["outcome"]) => s.misses.filter((m) => m.outcome === o).length;
-const price = (model: string, t: Tokens) => (/claude/.test(model) ? `$${cost(t).toFixed(2)}` : "free");
+const price = (model: string, t: Tokens) => (/^(anthropic\/)?claude/.test(model) ? `$${cost(t).toFixed(2)}` : "free");
 const show = (v: unknown) => (v == null ? "nothing" : typeof v === "string" ? `"${v}"` : String(v));
 
 function report(results: Result[]): string {
@@ -102,7 +102,7 @@ ${misses.length ? misses.map((m) => `- ${m}`).join("\n") : "None."}
 |---|---|---|---|---|
 ${[...results, { name: "**All**", tokens: total }].map(({ name, tokens: t }) => `| ${name} | ${n(t.input)} | ${n(t.output)} | ${n(t.cache_read)} | ${n(t.cache_write)} |`).join("\n")}
 
-${/claude/.test(first.model) ? "Cost is an estimate at $4 per million input tokens, $20 output, $0.20 cache read and $5 cache write." : "These runs used NVIDIA's free trial service, so there is no price to report. Time includes waiting when that service asked us to slow down."}
+${/^(anthropic\/)?claude/.test(first.model) ? "Cost is an estimate at $4 per million input tokens, $20 output, $0.20 cache read and $5 cache write." : "These runs used NVIDIA's free trial service, so there is no price to report. Time includes waiting when that service asked us to slow down."}
 
 ## Safety checks
 
