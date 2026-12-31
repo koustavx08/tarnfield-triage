@@ -127,6 +127,8 @@ export function scoreFacts(expected: Truth[], got: Pick<Fact, "kind" | "key" | "
   const history = (list: Pick<Fact, "kind" | "key" | "data">[]) => of(list, "losses").map((f) => f.data).sort((a, b) => String(a.valued_on ?? "").localeCompare(String(b.valued_on ?? "")))
     .reduce<Data>((all, { carrier, valued_on, years }) => ({ ...all, carrier, valued_on, ...Object.fromEntries((years as { year: number; premium: number | null }[]).map((y) => [`premium ${y.year}`, y.premium])) }), {});
   compare(score, "Loss history", history(expected), history(got));
+  // Merging hides a report with nothing in it, so count those here.
+  for (const f of of(got, "losses")) if (f.data.valued_on == null && !(f.data.years as unknown[]).length) score.misses.push({ outcome: "invented", what: "Loss history: a report with no date and no premiums", expected: null, got: f.data.carrier });
   return score;
 }
 

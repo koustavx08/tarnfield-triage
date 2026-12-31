@@ -40,6 +40,11 @@ describe("scoring facts", () => {
     expect(misses.filter((m) => m.outcome === "wrong").map((m) => m.what)).toEqual(["Claim 2022-04-18: paid"]);
     expect(misses.filter((m) => m.outcome === "invented").every((m) => m.what.startsWith("Claim 2020-01-01"))).toBe(true);
   });
+  test("a blank second loss report is invented", () => {
+    const got = copy(), report = got.find((f) => f.kind === "losses")!;
+    got.push({ ...report, data: { ...report.data, valued_on: null, years: [] } });
+    expect(scoreFacts(truth(harrow), got).misses.map((m) => m.outcome)).toEqual(["invented"]);
+  });
   test("a value that is optional costs nothing when left out", () => {
     const bell = truth(samples.find((s) => s.key === "bellweather")!);
     expect(scoreFacts(bell, bell.filter((t) => !t.optional)).misses).toEqual([]);
