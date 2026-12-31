@@ -155,6 +155,22 @@ describe("what the Reader may record", () => {
     expect(r.run).toMatchObject({ status: "done", error: null });
     expect(r.facts.filter((f) => f.kind === "claim")).toHaveLength(harrow.loss!.claims.length);
   });
+  test.each([["after", false], ["before", true]])("a second, blank report from the same loss run is not recorded when it comes %s the real one", async (_, first) => {
+    const r = await run("harrow-creek", async (id) => {
+      const x = await reader(id), blank = { ...x.reports[0], valued_on: null, years: [] };
+      return { Reader: [[x.fields, x.all[1], ["record_loss_history", { reports: first ? [blank, ...x.reports] : [...x.reports, blank], claims: x.claims }]], done] };
+    });
+    expect(r.run).toMatchObject({ status: "done", error: null });
+    expect(r.facts.filter((f) => f.kind === "losses").map((f) => f.data.valued_on)).toEqual([expect.any(String)]);
+    expect(scoreFacts(truth(harrow), r.facts).misses).toEqual([]);
+  });
+  test("a loss run that gives no date and no premiums is still recorded when it is the only one in its document", async () => {
+    const r = await run("harrow-creek", async (id) => {
+      const x = await reader(id);
+      return { Reader: [[x.fields, x.all[1], ["record_loss_history", { reports: [{ ...x.reports[0], valued_on: null, years: [] }], claims: x.claims }]], done] };
+    });
+    expect(r.facts.filter((f) => f.kind === "losses")).toHaveLength(1);
+  });
   test("a refused claim can be withdrawn, but a person is told", async () => {
     const r = await run("harrow-creek", async (id) => {
       const x = await reader(id), invented = { ...x.claims[0], date: "2025-01-01", incurred: 999999 };

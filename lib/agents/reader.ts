@@ -32,9 +32,11 @@ const Source = { document: z.string().describe("Document id, such as D1"), locat
 type Tried = { name: string; result: string | { why: string } };
 const DUPLICATE = { why: "Already recorded." };
 const EMPTY = { why: "This claim has no date and no amount. Only record claims the documents list." };
+const BLANK_REPORT = { why: "This has no valuation date and no premiums, and the loss run in this document is recorded separately. Nothing more is needed for it." };
+const isBlank = (r: { valued_on?: unknown; years?: unknown }) => r.valued_on == null && !(r.years as unknown[])?.length;
 /** How many refused items still need sending again. Without this, a refused claim could quietly disappear. */
 const outstanding = (before: number | null, tried: Tried[]) => {
-  const sent = tried.filter((t) => t.result !== DUPLICATE && t.result !== EMPTY);
+  const sent = tried.filter((t) => t.result !== DUPLICATE && t.result !== EMPTY && t.result !== BLANK_REPORT);
   return Math.max(0, (before ?? 0) - sent.length) + sent.filter((t) => typeof t.result !== "string").length;
 };
 
@@ -110,7 +112,9 @@ export async function read(ctx: Context) {
         const tried = [];
         for (const { document, location, quote, ...data } of reports) {
           const twin = facts.some((x) => x.kind === "losses" && json(x.data) === json(data));
-          tried.push({ name: `Loss run ${data.carrier ?? ""}`, result: twin ? DUPLICATE : await save("losses", null, data, { document, location, quote }) });
+          // The model sometimes cites one part of a loss run, such as its premium table, as a second report with nothing in it.
+          const spare = isBlank(data) && (reports.some((r) => r.document === document && !isBlank(r)) || facts.some((x) => x.kind === "losses" && x.doc_id === doc(document)?.id && !isBlank(x.data)));
+          tried.push({ name: `Loss run ${data.carrier ?? ""}`, result: twin ? DUPLICATE : spare ? BLANK_REPORT : await save("losses", null, data, { document, location, quote }) });
         }
         for (const { document, location, quote, ...data } of claims) {
           const twin = facts.some((x) => x.kind === "claim" && x.data.date === data.date && x.data.incurred === data.incurred && x.data.cause === data.cause);
